@@ -1,0 +1,83 @@
+<div class="welcome-row">
+  <div>
+    <span class="eyebrow">{{ todayLabel }}</span>
+    <h1>Bom dia, Maye <span class="wave">✦</span></h1>
+    <p class="page-subtitle">Um novo dia para cuidar de quem faz a vida mais feliz.</p>
+  </div>
+  <a class="button button-primary" routerLink="/orcamentos"><i class="bi bi-plus-lg"></i> Criar orçamento</a>
+</div>
+
+<section class="stats-grid" aria-label="Resumo da sua gestão">
+  <article class="stat-card">
+    <div class="stat-icon mint"><i class="bi bi-people"></i></div>
+    <span class="stat-label">Clientes ativos</span>
+    <strong class="stat-value">48</strong>
+    <span class="stat-note"><i class="bi bi-arrow-up-right"></i> 6 novos este mês</span>
+  </article>
+  <article class="stat-card">
+    <div class="stat-icon peach"><i class="bi bi-heart"></i></div>
+    <span class="stat-label">Pets cadastrados</span>
+    <strong class="stat-value">67</strong>
+    <span class="stat-note">De todos os tamanhos e jeitos</span>
+  </article>
+  <article class="stat-card">
+    <div class="stat-icon lavender"><i class="bi bi-calendar-check"></i></div>
+    <span class="stat-label">Atendimentos hoje</span>
+    <strong class="stat-value">5</strong>
+    <span class="stat-note">3 visitas · 2 hospedagens</span>
+  </article>
+  <article class="stat-card">
+    <div class="stat-icon butter"><i class="bi bi-house-heart"></i></div>
+    <span class="stat-label">Vagas no hotelzinho</span>
+    <strong class="stat-value">3 <small>/ 8</small></strong>
+    <span class="stat-note">Espaço disponível</span>
+  </article>
+</section>
+
+<section class="dashboard-grid">
+  <article class="panel agenda-panel">
+    <div class="panel-heading">
+      <div><h2>Próximos cuidados</h2><p>Seu dia, organizado com carinho</p></div>
+      <button class="text-button" type="button">Ver agenda <i class="bi bi-arrow-right"></i></button>
+    </div>
+    <div class="agenda-list">
+      @for (booking of nextBookings; track booking.time) {
+        <div class="agenda-item">
+          <span class="agenda-time">{{ booking.time }}</span>
+          <span class="pet-avatar" [class.mint]="booking.color === 'mint'" [class.peach]="booking.color === 'peach'" [class.lavender]="booking.color === 'lavender'"><i class="bi {{ booking.icon }}"></i></span>
+          <div class="agenda-description"><strong>{{ booking.name }}</strong><span>{{ booking.detail }}</span></div>
+          <i class="bi bi-chevron-right agenda-chevron"></i>
+        </div>
+      }
+    </div>
+    <div class="agenda-footer"><i class="bi bi-info-circle"></i> Você ainda tem 2 atendimentos depois das 14h.</div>
+  </article>
+
+  <article class="panel capacity-panel">
+    <div class="panel-heading"><div><h2>Hotelzinho</h2><p>Ocupação desta semana</p></div><span class="soft-tag">Semana atual</span></div>
+    <div class="capacity-content">
+      <div class="capacity-ring"><div><strong>5</strong><span>de 8 vagas</span></div></div>
+      <div class="capacity-legend">
+        <span><i class="legend-dot filled"></i> 5 pets hospedados</span>
+        <span><i class="legend-dot available"></i> 3 vagas disponíveis</span>
+      </div>
+    </div>
+    <a class="capacity-link" routerLink="/servicos">Ver disponibilidade <i class="bi bi-arrow-right"></i></a>
+  </article>
+</section>
+
+<section class="panel clients-panel">
+  <div class="panel-heading">
+    <div><h2>Seus clientes</h2><p>As famílias que confiam em você</p></div>
+    <a class="text-button" routerLink="/clientes">Ver todos <i class="bi bi-arrow-right"></i></a>
+  </div>
+  <div class="client-preview-grid">
+    @for (client of recentClients; track client.name) {
+      <div class="client-preview">
+        <span class="initial-avatar" [class.mint]="client.color === 'mint'" [class.peach]="client.color === 'peach'" [class.lavender]="client.color === 'lavender'">{{ client.initials }}</span>
+        <span><strong>{{ client.name }}</strong><small>{{ client.pets }}</small></span>
+        <i class="bi bi-arrow-up-right"></i>
+      </div>
+    }
+  </div>
+</section>

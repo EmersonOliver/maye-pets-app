@@ -1,10 +1,14 @@
+import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { AppComponent } from './app.component';
+import { routes } from './app.routes';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
+      providers: [provideRouter(routes)],
     }).compileComponents();
   });
 
@@ -14,16 +18,22 @@ describe('AppComponent', () => {
     expect(app).toBeTruthy();
   });
 
-  it(`should have the 'maye-pets-app' title`, () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app.title).toEqual('maye-pets-app');
-  });
-
-  it('should render title', () => {
+  it('should show the Maye Pets brand and navigation', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, maye-pets-app');
+    expect(compiled.querySelector('.brand strong')?.textContent).toContain('maye pets');
+    expect(compiled.querySelector('nav')?.textContent).toContain('Clientes e pets');
+  });
+
+  it('should keep the breadcrumb correct when the route has query parameters', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const navigation = TestBed.inject(NgZone).run(() =>
+      TestBed.inject(Router).navigateByUrl('/orcamentos?service=daycare'));
+    await navigation;
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.breadcrumb strong')?.textContent).toContain('Orçamentos');
   });
 });

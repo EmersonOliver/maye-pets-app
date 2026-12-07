@@ -1,0 +1,45 @@
+<div class="page-heading">
+  <div><span class="eyebrow">CUIDADO PERSONALIZADO</span><h1>Seus serviços</h1><p class="page-subtitle">Cadastre seus serviços e configure os valores usados nos orçamentos.</p></div>
+  <button class="button button-primary" type="button" (click)="showForm ? cancelForm() : createService()"><i class="bi" [class.bi-plus-lg]="!showForm" [class.bi-x-lg]="showForm"></i> {{ showForm ? 'Fechar' : 'Novo serviço' }}</button>
+</div>
+<div class="service-note"><i class="bi bi-info-circle"></i><span>Hospedagem e creche dependem de disponibilidade. Confirme as vagas antes de fechar cada agendamento.</span></div>
+@if (statusMessage) { <p class="service-feedback" role="status">{{ statusMessage }}</p> }
+@if (showForm) {
+  <form class="panel service-editor" #serviceForm="ngForm" (ngSubmit)="saveService(serviceForm)">
+    <div class="panel-heading"><div><h2>{{ editingServiceId ? 'Editar serviço' : 'Cadastrar serviço' }}</h2><p>O valor-base será aplicado automaticamente ao selecionar o serviço no orçamento.</p></div></div>
+    <div class="form-grid">
+      <label class="field"><span>Nome do serviço <b>*</b></span><input name="serviceTitle" [(ngModel)]="draft.title" required placeholder="Ex.: Banho em domicílio"></label>
+      <label class="field"><span>Categoria ou subtítulo</span><input name="serviceSubtitle" [(ngModel)]="draft.subtitle" placeholder="Ex.: Pet sitter"></label>
+      <label class="field"><span>Valor-base por pet / atendimento <b>*</b></span><div class="currency-input"><span>R$</span><input name="serviceRate" type="number" min="0" step="1" [(ngModel)]="draft.baseRate" required></div></label>
+      <div class="field service-travel-option"><span>Deslocamento</span><label class="health-check-option"><input name="chargeTravel" type="checkbox" [(ngModel)]="draft.chargeTravel"><span>Cobrar taxa de deslocamento neste serviço</span></label></div>
+      <label class="field field-wide"><span>Descrição <b>*</b></span><textarea name="serviceDescription" rows="3" [(ngModel)]="draft.description" required placeholder="Descreva o cuidado oferecido"></textarea></label>
+    </div>
+    <div class="form-actions"><button class="button button-quiet" type="button" (click)="cancelForm()">Cancelar</button><button class="button button-primary" type="submit"><i class="bi bi-check-lg"></i> Salvar serviço</button></div>
+  </form>
+}
+<section class="service-grid">
+  @for (service of services; track service.id) {
+    <article class="panel service-card" [class.archived]="!service.active">
+      <div class="service-card-top"><span class="service-icon" [class.mint]="service.color === 'mint'" [class.peach]="service.color === 'peach'" [class.lavender]="service.color === 'lavender'" [class.butter]="service.color === 'butter'"><i class="bi {{ service.icon }}"></i></span><span class="service-subtitle">{{ service.subtitle || 'Personalizado' }}</span><span class="service-status" [class.archived]="!service.active">{{ service.active ? 'Ativo' : 'Arquivado' }}</span><button class="edit-service-button" type="button" [attr.aria-label]="'Editar ' + service.title" (click)="editService(service)"><i class="bi bi-pencil"></i></button></div>
+      <h2>{{ service.title }}</h2><p>{{ service.description }}</p>
+      @if (service.details.length) {
+        <ul>@for (detail of service.details; track detail) { <li><i class="bi bi-check2"></i>{{ detail }}</li> }</ul>
+      }
+      <div class="service-price"><span>Valor-base por pet / atendimento</span><strong>{{ formatCurrency(service.baseRate) }}</strong>@if (service.chargeTravel) { <small><i class="bi bi-geo-alt"></i> Taxa de deslocamento aplicada no orçamento</small> }</div>
+      @if (service.id === 'boarding') {
+        <div class="service-capacity"><span>Ocupação atual</span><strong>5 de 8 vagas</strong><div class="progress-track"><span></span></div></div>
+      }
+      <div class="service-management-actions">
+        @if (service.active) {
+          <a class="service-action" routerLink="/orcamentos" [queryParams]="{ service: service.id }">Preparar orçamento <i class="bi bi-arrow-up-right"></i></a>
+        } @else {
+          <span class="service-archived-note">Indisponível para novos orçamentos</span>
+        }
+        <button class="service-remove-button" type="button" [attr.aria-label]="service.active ? 'Remover ' + service.title : 'Reativar ' + service.title" (click)="service.active ? removeService(service) : restoreService(service)">
+          <i class="bi" [class.bi-trash3]="service.active" [class.bi-arrow-counterclockwise]="!service.active"></i>
+          {{ service.active ? 'Remover' : 'Reativar' }}
+        </button>
+      </div>
+    </article>
+  }
+</section>

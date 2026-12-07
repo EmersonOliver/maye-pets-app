@@ -1,0 +1,173 @@
+<div class="page-heading">
+  <div><span class="eyebrow">PLANEJAMENTO DE CUIDADOS</span><h1>Monte seu orçamento</h1><p class="page-subtitle">Personalize cada detalhe para encontrar o cuidado ideal.</p></div>
+  <span class="draft-tag"><i class="bi bi-circle-fill"></i> Rascunho</span>
+</div>
+<div class="quote-layout">
+  <form class="quote-form">
+    <section class="panel quote-section">
+      <div class="section-title"><span class="step-number">01</span><div><h2>Quem está buscando cuidado?</h2><p>Vamos começar conhecendo a família.</p></div></div>
+      <label class="field"><span>Nome do cliente ou responsável</span><input name="clientName" [(ngModel)]="clientName" placeholder="Ex.: Mariana Oliveira"></label>
+    </section>
+
+    <section class="panel quote-section">
+      <div class="section-title"><span class="step-number">02</span><div><h2>Qual cuidado você precisa?</h2><p>Escolha o serviço e personalize o período.</p></div></div>
+      <label class="field"><span>Tipo de serviço</span><select name="serviceType" [(ngModel)]="serviceType" (ngModelChange)="updateServiceRate($event)">@for (service of services; track service.id) { <option [value]="service.id">{{ service.title }}</option> }</select></label>
+      <label class="field quote-period">
+        <span>Frequência do atendimento</span>
+        <select name="scheduleMode" [(ngModel)]="scheduleMode">
+          @for (mode of scheduleModes; track mode.id) { <option [value]="mode.id">{{ mode.label }}</option> }
+        </select>
+      </label>
+      @if (scheduleMode === 'weekly') {
+        <fieldset class="weekday-picker">
+          <legend>Dias da semana</legend>
+          <div class="weekday-options">
+            @for (day of weekdays; track day.value) {
+              <label class="weekday-option">
+                <input [name]="'weekday' + day.value" type="checkbox" [checked]="isWeekdaySelected(day.value)" (change)="toggleWeekday(day.value, $event)">
+                <span>{{ day.label }}</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+      }
+      <div class="period-list">
+        <div class="period-list-heading">
+          <div><strong>Períodos de atendimento</strong><small>Os períodos selecionados serão aplicados a todos os pets deste orçamento.</small></div>
+          <button class="text-button" type="button" (click)="addDateRange()"><i class="bi bi-plus-circle"></i> Adicionar período</button>
+        </div>
+        @for (range of dateRanges; track range.id; let index = $index) {
+          <div class="date-range-card">
+            <div class="date-range-heading">
+              <strong>Período {{ index + 1 }}</strong>
+              @if (dateRanges.length > 1) {
+                <button class="remove-button" type="button" [attr.aria-label]="'Remover período ' + (index + 1)" (click)="removeDateRange(index)"><i class="bi bi-trash3"></i></button>
+              }
+            </div>
+            <div class="date-range-fields">
+              <label class="field"><span>Data inicial</span><input [name]="'startDate' + range.id" type="date" required [(ngModel)]="range.startDate"></label>
+              <span class="date-range-separator"><i class="bi bi-arrow-right"></i></span>
+              <label class="field"><span>Data final</span><input [name]="'endDate' + range.id" type="date" required [(ngModel)]="range.endDate"></label>
+            </div>
+            @if (isDateRangeInvalid(range)) {
+              <p class="date-range-error" role="alert">Informe as duas datas e confira se a data final não vem antes da inicial.</p>
+            }
+          </div>
+        }
+      </div>
+      <div class="rate-fields">
+        <label class="field"><span>Valor base por pet / atendimento</span><div class="currency-input"><span>R$</span><input name="baseRate" type="number" min="0" step="1" [(ngModel)]="baseRate"></div></label>
+        @if (usesTravelFee) { <label class="field"><span>Deslocamento por atendimento</span><div class="currency-input"><span>R$</span><input name="travelFee" type="number" min="0" step="1" [(ngModel)]="travelFee"></div></label> }
+      </div>
+      <div class="helper-note"><i class="bi bi-lightbulb"></i><span>Os valores iniciais são demonstrativos. Ajuste o valor-base e o deslocamento conforme sua tabela.</span></div>
+    </section>
+
+    <section class="panel quote-section">
+      <div class="section-title"><span class="step-number">03</span><div><h2>Conte sobre os pets</h2><p>Espécie, porte, peso e saúde ajudam a personalizar o cuidado.</p></div></div>
+      @for (pet of pets; track $index) {
+        <div class="quote-pet">
+          <div class="pet-form-title"><strong><i class="bi bi-heart-fill"></i> Pet {{ $index + 1 }}</strong>@if (pets.length > 1) { <button class="remove-button" type="button" aria-label="Remover pet" (click)="removePet($index)"><i class="bi bi-trash3"></i></button> }</div>
+          <div class="form-grid pet-grid">
+            <label class="field"><span>Espécie</span><input [name]="'species' + $index" [(ngModel)]="pet.species" list="pet-species-options"></label>
+            <label class="field"><span>Porte</span><select [name]="'size' + $index" [(ngModel)]="pet.size"><option>Pequeno</option><option>Médio</option><option>Grande</option><option>Não se aplica</option></select></label>
+            <label class="field"><span>Peso aproximado (kg)</span><input [name]="'weight' + $index" type="number" min="0" step="0.1" [(ngModel)]="pet.weight"></label>
+            <label class="field"><span>Ajuste individual (R$)</span><input [name]="'priceAdjustment' + $index" type="number" min="0" step="1" [(ngModel)]="pet.priceAdjustment"></label>
+          </div>
+          <div class="health-checks">
+            <label><input [name]="'vaccinated' + $index" type="checkbox" [(ngModel)]="pet.vaccinated"><span>Vacinado</span></label>
+            <label><input [name]="'dewormed' + $index" type="checkbox" [(ngModel)]="pet.dewormed"><span>Vermifugado</span></label>
+            <label><input [name]="'neutered' + $index" type="checkbox" [(ngModel)]="pet.neutered"><span>Castrado</span></label>
+          </div>
+        </div>
+      }
+      <datalist id="pet-species-options">@for (species of speciesOptions; track species) { <option [value]="species"></option> }</datalist>
+      <button class="add-pet-button" type="button" (click)="addPet()"><i class="bi bi-plus-circle"></i> Adicionar outro pet</button>
+    </section>
+  </form>
+
+  <aside class="quote-summary panel">
+    <div class="summary-art"><i class="bi bi-receipt-cutoff"></i></div>
+    <span class="eyebrow">RESUMO DO ORÇAMENTO</span>
+    <h2>Um cuidado feito sob medida</h2>
+    <p class="summary-intro">Confira os detalhes e ajuste os valores conforme necessário.</p>
+    <div class="summary-divider"></div>
+    <div class="summary-line"><span>Serviço</span><strong>{{ selectedServiceName }}</strong></div>
+    <div class="summary-line"><span>Pets</span><strong>{{ pets.length }} {{ pets.length === 1 ? 'pet' : 'pets' }}</strong></div>
+    <div class="summary-line"><span>Frequência</span><strong>{{ frequencyDescription }}</strong></div>
+    <div class="summary-line"><span>Período</span><strong>{{ periodDescription }}</strong></div>
+    <div class="summary-line"><span>Atendimentos</span><strong>{{ occurrenceCount }} no período</strong></div>
+    @for (pet of pets; track $index) {
+      <div class="summary-line summary-detail"><span>{{ pet.species }} · {{ pet.size }}<small>{{ pet.weight }} kg · porte, peso e ajuste individual considerados</small></span><strong>{{ formatCurrency(petRateFor(pet)) }}</strong></div>
+    }
+    @if (usesTravelFee && travelFee > 0) { <div class="summary-line"><span>Deslocamento × {{ occurrenceCount }}</span><strong>{{ formatCurrency(travelFee * occurrenceCount) }}</strong></div> }
+    <div class="summary-divider"></div>
+    <div class="total-label">Estimativa total</div>
+    <div class="total-price">{{ formatCurrency(total) }}</div>
+    <p class="summary-caption">Valor estimado, sujeito à confirmação de disponibilidade e detalhes do atendimento.</p>
+    <button class="button button-primary summary-submit" type="button" (click)="saveQuote()"><i class="bi bi-check2-circle"></i> Preparar orçamento</button>
+    @if (savedMessage) { <p class="quote-feedback" role="status">{{ savedMessage }}</p> }
+    <div class="rate-disclaimer"><i class="bi bi-info-circle"></i><span>Valores-base demonstrativos. Vacinação, vermifugação e castração são registradas para orientar o atendimento, não alteram automaticamente o preço.</span></div>
+  </aside>
+</div>
+@if (savedQuotes.length) {
+  <section class="panel saved-quotes">
+    <div class="panel-heading"><div><h2>Orçamentos recentes</h2><p>Salvos neste dispositivo</p></div><span class="count-pill">{{ savedQuotes.length }}</span></div>
+    <div class="saved-quote-list">
+      @for (quote of savedQuotes; track $index) {
+        <div class="saved-quote-row">
+          <span class="saved-quote-icon"><i class="bi bi-receipt"></i></span>
+          <span class="saved-quote-client">
+            <strong>{{ quote.clientName }}</strong>
+            <small>{{ quote.serviceName }} · {{ quote.frequencyDescription }} · {{ quote.periodDescription }} · {{ quote.petCount }} {{ quote.petCount === 1 ? 'pet' : 'pets' }} · {{ quote.occurrenceCount }} {{ quote.occurrenceCount === 1 ? 'atendimento' : 'atendimentos' }}</small>
+            <small>Gerado em {{ formatIssuedAt(quote.issuedAt) }} · {{ formatQuoteReference(quote.quoteNumber) }}</small>
+          </span>
+          <strong class="saved-quote-total">{{ formatCurrency(quote.total) }}</strong>
+          <button class="saved-quote-print" type="button" [attr.aria-label]="'Imprimir orçamento para ' + quote.clientName" (click)="printQuote(quote)"><i class="bi bi-printer"></i><span>Imprimir</span></button>
+        </div>
+      }
+    </div>
+  </section>
+}
+@if (printableQuote; as quote) {
+  <article class="print-document">
+    <header class="print-header">
+      <div><strong>Maye Pets</strong><span>Gestão e cuidado com carinho</span></div>
+      <h1>Orçamento de serviços</h1>
+    </header>
+    <div class="print-reference">
+      <div><span>Referência</span><strong>{{ formatQuoteReference(quote.quoteNumber) }}</strong></div>
+      <div><span>Gerado em</span><strong>{{ formatIssuedAt(quote.issuedAt) }}</strong></div>
+    </div>
+    <section class="print-customer">
+      <span>CLIENTE</span><strong>{{ quote.clientName }}</strong>
+    </section>
+    <section class="print-details">
+      <div><span>Serviço</span><strong>{{ quote.serviceName }}</strong></div>
+      <div><span>Frequência</span><strong>{{ quote.frequencyDescription }}</strong></div>
+      <div><span>Período(s)</span><strong>{{ quote.periodDescription || 'Período não registrado' }}</strong></div>
+      <div><span>Atendimentos</span><strong>{{ quote.occurrenceCount }}</strong></div>
+    </section>
+    <table class="print-table">
+      <thead><tr><th>Descrição</th><th>Quantidade</th><th>Valor</th></tr></thead>
+      <tbody>
+        @if (quote.petDetails?.length) {
+          @for (pet of quote.petDetails; track $index) {
+            <tr>
+              <td>{{ pet.species }} · {{ pet.size }} · {{ pet.weight }} kg</td>
+              <td>{{ quote.occurrenceCount }} {{ quote.occurrenceCount === 1 ? 'atendimento' : 'atendimentos' }}</td>
+              <td>{{ formatCurrency(pet.subtotal) }}</td>
+            </tr>
+          }
+        } @else {
+          <tr><td>Cuidados para {{ quote.petCount }} {{ quote.petCount === 1 ? 'pet' : 'pets' }}</td><td>{{ quote.occurrenceCount }} {{ quote.occurrenceCount === 1 ? 'atendimento' : 'atendimentos' }}</td><td>{{ formatCurrency(quote.careSubtotal ?? quote.total) }}</td></tr>
+        }
+        @if (quote.travelTotal) {
+          <tr><td>Taxa de deslocamento</td><td>{{ quote.occurrenceCount }} {{ quote.occurrenceCount === 1 ? 'atendimento' : 'atendimentos' }}</td><td>{{ formatCurrency(quote.travelTotal) }}</td></tr>
+        }
+      </tbody>
+      <tfoot><tr><th colspan="2">Total do orçamento</th><th>{{ formatCurrency(quote.total) }}</th></tr></tfoot>
+    </table>
+    <p class="print-note">Valores sujeitos à confirmação de disponibilidade e dos detalhes do atendimento.</p>
+    <footer class="print-footer">Maye Pets · {{ formatQuoteReference(quote.quoteNumber) }} · {{ formatIssuedAt(quote.issuedAt) }}</footer>
+  </article>
+}

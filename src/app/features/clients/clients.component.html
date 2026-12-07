@@ -1,0 +1,58 @@
+<div class="page-heading">
+  <div><span class="eyebrow">RELACIONAMENTO</span><h1>Clientes e pets</h1><p class="page-subtitle">Cada família tem uma história. Guarde todos os detalhes por aqui.</p></div>
+  <button class="button button-primary" type="button" (click)="showForm = !showForm"><i class="bi" [class.bi-plus-lg]="!showForm" [class.bi-x-lg]="showForm"></i> {{ showForm ? 'Fechar' : 'Novo cliente' }}</button>
+</div>
+
+@if (showForm) {
+  <form class="panel client-form" #clientForm="ngForm" (ngSubmit)="saveClient(clientForm)">
+    <div class="panel-heading"><div><h2>Cadastro de cliente</h2><p>Nome, telefone e pelo menos um pet são obrigatórios.</p></div></div>
+    <div class="form-grid">
+      <label class="field"><span>Nome do responsável <b>*</b></span><input name="clientName" [(ngModel)]="draft.name" required placeholder="Ex.: Ana Souza"></label>
+      <label class="field"><span>Telefone <b>*</b></span><input name="clientPhone" [(ngModel)]="draft.phone" required type="tel" placeholder="(11) 99999-9999"></label>
+      <label class="field field-wide"><span>Endereço completo <small>opcional</small></span><input name="clientAddress" [(ngModel)]="draft.address" placeholder="Rua, número, bairro e cidade"></label>
+    </div>
+    <div class="pet-form-heading"><h3>Pets da família</h3><button class="text-button" type="button" (click)="addPet()"><i class="bi bi-plus-circle"></i> Adicionar pet</button></div>
+    @for (pet of draft.pets; track $index) {
+      <div class="pet-form-card">
+        <div class="pet-form-title"><strong>Pet {{ $index + 1 }}</strong>@if (draft.pets.length > 1) { <button class="remove-button" type="button" aria-label="Remover pet" (click)="removePet($index)"><i class="bi bi-trash3"></i></button> }</div>
+        <div class="form-grid pet-grid">
+          <label class="field"><span>Nome do pet <b>*</b></span><input [name]="'petName' + $index" [(ngModel)]="pet.name" required placeholder="Nome"></label>
+          <label class="field"><span>Espécie <b>*</b></span><input [name]="'petSpecies' + $index" [(ngModel)]="pet.species" required placeholder="Cachorro, gato, peixe..."></label>
+          <label class="field"><span>Porte</span><select [name]="'petSize' + $index" [(ngModel)]="pet.size"><option>Pequeno</option><option>Médio</option><option>Grande</option><option>Não se aplica</option></select></label>
+          <label class="field"><span>Peso aproximado (kg)</span><input [name]="'petWeight' + $index" [(ngModel)]="pet.weight" type="number" min="0" step="0.1" placeholder="Opcional"></label>
+        </div>
+        <div class="health-checks">
+          <label><input [name]="'vaccinated' + $index" [(ngModel)]="pet.vaccinated" type="checkbox"><span>Vacinado</span></label>
+          <label><input [name]="'dewormed' + $index" [(ngModel)]="pet.dewormed" type="checkbox"><span>Vermifugado</span></label>
+          <label><input [name]="'neutered' + $index" [(ngModel)]="pet.neutered" type="checkbox"><span>Castrado</span></label>
+        </div>
+      </div>
+    }
+    <div class="form-actions"><button class="button button-quiet" type="button" (click)="showForm = false">Cancelar</button><button class="button button-primary" type="submit"><i class="bi bi-check-lg"></i> Salvar cliente</button></div>
+  </form>
+}
+
+<section class="panel directory-panel">
+  <div class="directory-toolbar">
+    <div><h2>Todos os clientes <span class="count-pill">{{ filteredClients.length }}</span></h2><p>Contatos e informações importantes dos pets</p></div>
+    <label class="search-box"><i class="bi bi-search"></i><input aria-label="Buscar clientes e pets" [(ngModel)]="searchTerm" placeholder="Buscar por nome, pet ou telefone"></label>
+  </div>
+  <div class="client-table-wrap">
+    <table class="client-table">
+      <thead><tr><th>CLIENTE</th><th>PET(S)</th><th>TELEFONE</th><th>CUIDADOS</th><th></th></tr></thead>
+      <tbody>
+        @for (client of filteredClients; track client.phone) {
+          <tr>
+            <td><div class="table-person"><span class="initial-avatar mint">{{ client.name.slice(0, 1) }}</span><span><strong>{{ client.name }}</strong><small>{{ client.address || 'Endereço não informado' }}</small></span></div></td>
+            <td><div class="pet-chips">@for (pet of client.pets; track pet.name) { <span class="pet-chip"><i class="bi bi-heart-fill"></i>{{ pet.name }} <small>· {{ pet.species }}</small></span> }</div></td>
+            <td>{{ client.phone }}</td>
+            <td><div class="health-status">@for (pet of client.pets; track pet.name) { <span [class.ok]="pet.vaccinated" [title]="pet.name + ': vacinação'"><i class="bi bi-shield-check"></i></span><span [class.ok]="pet.dewormed" [title]="pet.name + ': vermifugação'"><i class="bi bi-bug"></i></span> }</div></td>
+            <td><button class="icon-button table-action" type="button" [attr.aria-label]="'Mais opções para ' + client.name"><i class="bi bi-three-dots"></i></button></td>
+          </tr>
+        } @empty {
+          <tr><td class="empty-state" colspan="5"><i class="bi bi-search"></i><strong>Nenhum cliente encontrado</strong><span>Tente outro nome, telefone ou pet.</span></td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
