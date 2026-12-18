@@ -1,5 +1,6 @@
 import { NgZone } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AppComponent } from './app.component';
@@ -10,7 +11,7 @@ describe('AppComponent', () => {
     localStorage.removeItem('maye-pets.quotes');
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient(), provideRouter(routes)],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter(routes)],
     }).compileComponents();
   });
 
@@ -33,6 +34,11 @@ describe('AppComponent', () => {
     const navigation = TestBed.inject(NgZone).run(() =>
       TestBed.inject(Router).navigateByUrl('/orcamentos?service=daycare'));
     await navigation;
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/mayepets/services').flush([]);
+    http.expectOne((request) => request.url === '/api/mayepets/quotes').flush({ content: [] });
+    http.expectOne((request) => request.url === '/api/mayepets/clients/search').flush([]);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;

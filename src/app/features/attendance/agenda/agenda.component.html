@@ -1,0 +1,78 @@
+<div class="page-heading">
+  <div><span class="eyebrow">ROTINA DE CUIDADOS</span><h1>Agenda</h1><p class="page-subtitle">Acompanhe os próximos atendimentos no calendário.</p></div>
+  <a class="button button-primary" routerLink="/atendimentos/criar"><i class="bi bi-plus-lg"></i> Criar atendimento</a>
+</div>
+
+<section class="agenda-summary" aria-label="Resumo da agenda">
+  <span class="agenda-summary-icon"><i class="bi bi-calendar2-heart"></i></span>
+  <span><strong>{{ nextSevenDaysCount }}</strong><small>atendimentos nos próximos 7 dias</small></span>
+</section>
+
+<section class="calendar-layout">
+  <article class="panel calendar-panel">
+    <div class="calendar-toolbar">
+      <div>
+        <h2>{{ monthLabel }}</h2>
+        <p>Selecione um dia para ver os cuidados agendados.</p>
+      </div>
+      <div class="calendar-navigation">
+        <button class="calendar-nav-button" type="button" aria-label="Mês anterior" (click)="previousMonth()"><i class="bi bi-chevron-left"></i></button>
+        <button class="calendar-today-button" type="button" (click)="goToToday()">Hoje</button>
+        <button class="calendar-nav-button" type="button" aria-label="Próximo mês" (click)="nextMonth()"><i class="bi bi-chevron-right"></i></button>
+      </div>
+    </div>
+
+    <div class="calendar-grid" role="group" aria-label="Calendário mensal">
+      @for (weekday of weekdays; track weekday) {
+        <span class="calendar-weekday">{{ weekday }}</span>
+      }
+      @for (day of calendarDays; track day.dateKey) {
+        <button
+          class="calendar-day"
+          [class.outside-month]="!day.inCurrentMonth"
+          [class.today]="day.isToday"
+          [class.selected]="day.dateKey === selectedDateKey"
+          [class.has-appointments]="day.appointments.length > 0"
+          type="button"
+          [attr.aria-label]="calendarDayLabel(day)"
+          [attr.aria-pressed]="day.dateKey === selectedDateKey"
+          (click)="selectDate(day.dateKey)">
+          <span class="calendar-day-number">{{ day.dayNumber }}</span>
+          @if (day.appointments.length) {
+            <span class="calendar-day-events">
+              <i class="bi bi-circle-fill"></i>
+              <span>{{ day.appointments.length }} {{ day.appointments.length === 1 ? 'atendimento' : 'atendimentos' }}</span>
+            </span>
+            <span class="calendar-day-preview">{{ day.appointments[0].petNames }}</span>
+          }
+        </button>
+      }
+    </div>
+    <div class="calendar-legend"><span><i class="bi bi-circle-fill"></i> Dia com atendimento</span><span>Os horários não foram informados</span></div>
+  </article>
+
+  <aside class="panel selected-day-panel">
+    <div class="selected-day-heading">
+      <span class="eyebrow">ATENDIMENTOS DO DIA</span>
+      <h2>{{ formatDate(selectedDateKey, { weekday: 'long', day: 'numeric', month: 'long' }) }}</h2>
+      <p>{{ selectedAppointments.length }} {{ selectedAppointments.length === 1 ? 'atendimento previsto' : 'atendimentos previstos' }}</p>
+    </div>
+    @for (appointment of selectedAppointments; track appointment.id) {
+      <article class="calendar-appointment">
+        <span class="calendar-appointment-icon {{ appointment.color }}"><i class="bi {{ appointment.icon }}"></i></span>
+        <div class="calendar-appointment-details">
+          <div class="calendar-appointment-title"><strong>{{ appointment.petNames }}</strong><span class="calendar-status" [class.in-progress]="appointment.requestStatus === 'in-progress'">{{ statusLabel(appointment.requestStatus) }}</span></div>
+          <span>{{ appointment.serviceName }} · {{ appointment.clientName }}</span>
+          <small>Dia todo · horário não informado</small>
+        </div>
+      </article>
+    } @empty {
+      <div class="calendar-empty">
+        <i class="bi bi-calendar2-check"></i>
+        <strong>Nenhum atendimento neste dia</strong>
+        <span>Escolha outra data no calendário para consultar os cuidados.</span>
+      </div>
+    }
+    <a class="calendar-manage-link" routerLink="/atendimentos/acompanhamento">Acompanhar atendimentos <i class="bi bi-arrow-up-right"></i></a>
+  </aside>
+</section>

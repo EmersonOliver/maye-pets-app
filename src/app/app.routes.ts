@@ -24,6 +24,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/attendance/create-attendance/create-attendance.component').then((module) => module.CreateAttendanceComponent)
   },
   {
+    path: 'agenda',
+    loadComponent: () => import('./features/attendance/agenda/agenda.component').then((module) => module.AgendaComponent)
+  },
+  {
     path: 'atendimentos/acompanhamento',
     loadComponent: () => import('./features/quotes/quote-tracking/quote-tracking.component').then((module) => module.QuoteTrackingComponent)
   },

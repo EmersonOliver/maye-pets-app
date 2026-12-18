@@ -1,17 +1,61 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { DestroyRef } from '@angular/core';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { QuotesComponent } from './quotes.component';
-import { ServiceCatalogService } from '../services/service-catalog.service';
-import { ClientDataService } from '../clients/client-data.service';
-import { QuoteDataService } from './quote-data.service';
-import { Client } from '../clients/client.model';
 import { of } from 'rxjs';
+import { Client } from '../clients/client.model';
+import { ClientDataService } from '../clients/client-data.service';
+import { PetService, ServiceCatalogService } from '../services/service-catalog.service';
+import { QuoteDataService, SavedQuote } from './quote-data.service';
+import { QuotesComponent } from './quotes.component';
+
+const services: PetService[] = [
+  {
+    id: 'visit',
+    title: 'Visitas em domicílio',
+    subtitle: 'Pet sitter',
+    description: 'Cuidado no conforto da casa.',
+    baseRate: 65,
+    chargeTravel: true,
+    active: true,
+    icon: 'bi-house-heart',
+    color: 'mint',
+    details: []
+  },
+  {
+    id: 'boarding',
+    title: 'Hotelzinho',
+    subtitle: 'Hospedagem',
+    description: 'Estadia com atenção individual.',
+    baseRate: 110,
+    chargeTravel: false,
+    active: true,
+    icon: 'bi-house-heart',
+    color: 'lavender',
+    details: []
+  },
+  {
+    id: 'daycare',
+    title: 'Day care',
+    subtitle: 'Creche',
+    description: 'Um dia cheio de companhia.',
+    baseRate: 80,
+    chargeTravel: false,
+    active: true,
+    icon: 'bi-balloon-heart',
+    color: 'butter',
+    details: []
+  }
+];
 
 function createQuotesComponent(
   serviceId?: string,
-  configureCatalog?: (catalog: ServiceCatalogService) => void,
-  clientData = jasmine.createSpyObj<ClientDataService>('ClientDataService', ['findActiveByName', 'searchClients', 'create'])
+  clientData = jasmine.createSpyObj<ClientDataService>(
+    'ClientDataService',
+    ['findActiveByName', 'searchClients', 'create']
+  ),
+  serviceResponse: PetService[] = services
 ): QuotesComponent {
   const createdClient: Client = {
     id: 'created-client',
@@ -26,28 +70,38 @@ function createQuotesComponent(
   clientData.findActiveByName.and.returnValue(undefined);
   clientData.create.and.returnValue(of(createdClient));
   TestBed.configureTestingModule({
-    providers: [{
-      provide: ActivatedRoute,
-      useValue: { snapshot: { queryParamMap: convertToParamMap(serviceId ? { service: serviceId } : {}) } }
-    }]
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      {
+        provide: ActivatedRoute,
+        useValue: { snapshot: { queryParamMap: convertToParamMap(serviceId ? { service: serviceId } : {}) } }
+      }
+    ]
   });
   const serviceCatalog = TestBed.inject(ServiceCatalogService);
-  configureCatalog?.(serviceCatalog);
-  return new QuotesComponent(
+  const quoteData = TestBed.inject(QuoteDataService);
+  const http = TestBed.inject(HttpTestingController);
+  const component = new QuotesComponent(
     TestBed.inject(ActivatedRoute),
     serviceCatalog,
     clientData,
-    new QuoteDataService(),
+    quoteData,
     TestBed.inject(DestroyRef)
   );
+  http.expectOne('/api/mayepets/services').flush(serviceResponse);
+  http.expectOne((request) => request.url === '/api/mayepets/quotes').flush({ content: [] });
+  return component;
+}
+
+function saveQuoteThroughApi(component: QuotesComponent, id: string): void {
+  const http = TestBed.inject(HttpTestingController);
+  const request = http.expectOne((pending) => pending.url === '/api/mayepets/quotes' && pending.method === 'POST');
+  request.flush({ ...request.request.body, id });
 }
 
 describe('QuotesComponent', () => {
-  beforeEach(() => {
-    localStorage.removeItem('maye-pets.quotes');
-    localStorage.removeItem('maye-pets.services');
-    localStorage.removeItem('maye-pets.clients');
-  });
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   it('counts all dates across multiple daily periods', () => {
     const component = createQuotesComponent();
@@ -91,7 +145,6 @@ describe('QuotesComponent', () => {
 
   it('omits travel for daycare and recalculates when pets are added', () => {
     const component = createQuotesComponent();
-    component.serviceType = 'daycare';
     component.updateServiceRate('daycare');
     component.addPet();
     component.pets[1].priceAdjustment = 15;
@@ -99,23 +152,30 @@ describe('QuotesComponent', () => {
     expect(component.total).toBe(205);
   });
 
-  it('saves a named quote for later', () => {
+  it('saves a named quote through the REST contract', () => {
     const component = createQuotesComponent();
     component.clientName = 'Mariana Oliveira';
     component.clientPhone = '11999990000';
     component.saveQuote();
 
-    const storedQuotes = JSON.parse(localStorage.getItem('maye-pets.quotes') ?? '[]');
-    expect(storedQuotes[0].clientName).toBe('Mariana Oliveira');
-    expect(storedQuotes[0].serviceId).toBe(component.serviceType);
+    const request = TestBed.inject(HttpTestingController).expectOne(
+      (pending) => pending.url === '/api/mayepets/quotes' && pending.method === 'POST'
+    );
+    expect(request.request.body.clientName).toBe('Mariana Oliveira');
+    expect(request.request.body.serviceId).toBe(component.serviceType);
+    expect(request.request.body.id).toBeUndefined();
+    request.flush({ ...request.request.body, id: 'server-quote-1' });
+
+    expect(component.savedQuotes[0].id).toBe('server-quote-1');
+    expect(component.savedQuotes[0].requestStatus).toBe('pending');
   });
 
-  it('registers a quick customer with pet details before saving a pending quote', () => {
+  it('registers a quick customer with pet details before sending the quote', () => {
     const clientData = jasmine.createSpyObj<ClientDataService>(
       'ClientDataService',
       ['findActiveByName', 'searchClients', 'create']
     );
-    const component = createQuotesComponent(undefined, undefined, clientData);
+    const component = createQuotesComponent(undefined, clientData);
     component.clientName = 'Mariana Oliveira';
     component.clientPhone = '11999990000';
     component.pets[0].name = 'Luna';
@@ -126,6 +186,7 @@ describe('QuotesComponent', () => {
       phone: '11999990000',
       pets: [jasmine.objectContaining({ name: 'Luna', species: 'Cachorro' })]
     }));
+    saveQuoteThroughApi(component, 'server-quote-2');
     expect(component.savedQuotes[0].clientId).toBe('created-client');
     expect(component.savedQuotes[0].requestStatus).toBe('pending');
     expect(component.savedQuotes[0].paymentStatus).toBe('pending');
@@ -145,7 +206,7 @@ describe('QuotesComponent', () => {
       'ClientDataService',
       ['findActiveByName', 'searchClients', 'create']
     );
-    const component = createQuotesComponent(undefined, undefined, clientData);
+    const component = createQuotesComponent(undefined, clientData);
     clientData.searchClients.and.returnValue(of([client]));
 
     component.onClientSearchTermChange('119999');
@@ -157,7 +218,7 @@ describe('QuotesComponent', () => {
   }));
 
   it('links a quote to a uniquely matching registered client', () => {
-    const client = {
+    const client: Client = {
       id: 'client-1',
       active: true,
       name: 'Joana Lima',
@@ -166,17 +227,19 @@ describe('QuotesComponent', () => {
       address: '',
       pets: []
     };
-    const clientData = jasmine.createSpyObj<ClientDataService>('ClientDataService', ['findActiveByName', 'searchClients', 'create']);
-    const component = createQuotesComponent(undefined, undefined, clientData);
-    clientData.searchClients.and.returnValue(of([client]));
+    const clientData = jasmine.createSpyObj<ClientDataService>(
+      'ClientDataService',
+      ['findActiveByName', 'searchClients', 'create']
+    );
+    const component = createQuotesComponent(undefined, clientData);
     clientData.findActiveByName.and.returnValue(client);
     component.clientName = ' joana   lima ';
     component.saveQuote();
+    saveQuoteThroughApi(component, 'server-quote-3');
 
-    const storedQuotes = JSON.parse(localStorage.getItem('maye-pets.quotes') ?? '[]');
-    expect(storedQuotes[0].clientId).toBe(client.id);
-    expect(storedQuotes[0].requestStatus).toBe('pending');
-    expect(storedQuotes[0].paymentStatus).toBe('pending');
+    expect(component.savedQuotes[0].clientId).toBe(client.id);
+    expect(component.savedQuotes[0].requestStatus).toBe('pending');
+    expect(component.savedQuotes[0].paymentStatus).toBe('pending');
   });
 
   it('initializes the selected service and its base rate from the route', () => {
@@ -187,31 +250,38 @@ describe('QuotesComponent', () => {
     expect(component.usesTravelFee).toBeFalse();
   });
 
-  it('uses the service catalog base rate and travel setting in the quote', () => {
-    const component = createQuotesComponent('boarding', (catalog) => {
-      const boarding = catalog.findById('boarding');
-      if (!boarding) throw new Error('Serviço padrão de hospedagem não encontrado.');
-      catalog.update({ ...boarding, baseRate: 175, chargeTravel: true });
-    });
+  it('uses the fetched service rate and travel configuration in a quote', () => {
+    const customizedServices = services.map((service) => service.id === 'boarding'
+      ? { ...service, baseRate: 175, chargeTravel: true }
+      : service);
+    const component = createQuotesComponent('boarding', undefined, customizedServices);
 
     expect(component.baseRate).toBe(175);
     expect(component.usesTravelFee).toBeTrue();
   });
 
-  it('stores a unique reference and timestamp and opens the selected quote for printing', fakeAsync(() => {
+  it('stores the server quote reference and opens a quote for printing', fakeAsync(() => {
     const component = createQuotesComponent();
     component.clientName = 'Mariana Oliveira';
     component.clientPhone = '11999990000';
     const printSpy = spyOn(window, 'print');
 
     component.saveQuote();
+    const firstRequest = TestBed.inject(HttpTestingController).expectOne(
+      (pending) => pending.url === '/api/mayepets/quotes' && pending.method === 'POST'
+    );
+    firstRequest.flush({ ...firstRequest.request.body, id: 'server-quote-4', quoteNumber: 'MP-1' });
     const firstQuote = component.savedQuotes[0];
     component.saveQuote();
+    const secondRequest = TestBed.inject(HttpTestingController).expectOne(
+      (pending) => pending.url === '/api/mayepets/quotes' && pending.method === 'POST'
+    );
+    secondRequest.flush({ ...secondRequest.request.body, id: 'server-quote-5', quoteNumber: 'MP-2' });
     const secondQuote = component.savedQuotes[0];
 
-    expect(firstQuote.issuedAt).toBeTruthy();
-    expect(firstQuote.quoteNumber).toMatch(/^MP-\d{14}-[A-F0-9]{8}(?:-[A-F0-9]{4}){3}-[A-F0-9]{12}$/);
-    expect(secondQuote.quoteNumber).not.toBe(firstQuote.quoteNumber);
+    expect(firstQuote.quoteNumber).toBe('MP-1');
+    expect(secondQuote.quoteNumber).toBe('MP-2');
+    expect(secondQuote.id).not.toBe(firstQuote.id);
 
     component.printQuote(firstQuote);
     expect(component.printableQuote).toBe(firstQuote);
@@ -219,10 +289,10 @@ describe('QuotesComponent', () => {
     expect(printSpy).toHaveBeenCalledTimes(1);
   }));
 
-  it('persists service and payment status updates in quote history', () => {
-    const quoteData = new QuoteDataService();
-    quoteData.add({
-      id: 'quote-1',
+  it('updates quote statuses through the PATCH contract', () => {
+    createQuotesComponent();
+    const quoteData = TestBed.inject(QuoteDataService);
+    const quote: Omit<SavedQuote, 'id'> = {
       clientName: 'Joana Lima',
       serviceName: 'Visita',
       frequencyDescription: 'Todos os dias',
@@ -233,12 +303,30 @@ describe('QuotesComponent', () => {
       createdOn: '10/12/2026',
       requestStatus: 'pending',
       paymentStatus: 'pending'
+    };
+    quoteData.add(quote).subscribe();
+    const createRequest = TestBed.inject(HttpTestingController).expectOne(
+      (request) => request.url === '/api/mayepets/quotes' && request.method === 'POST'
+    );
+    createRequest.flush({ ...quote, id: 'server-quote-6' });
+
+    quoteData.updateStatus('server-quote-6', 'confirmed', 'deposit-received').subscribe();
+    const updateRequest = TestBed.inject(HttpTestingController).expectOne(
+      '/api/mayepets/quotes/server-quote-6/status'
+    );
+    expect(updateRequest.request.method).toBe('PATCH');
+    expect(updateRequest.request.body).toEqual({
+      requestStatus: 'confirmed',
+      paymentStatus: 'deposit-received'
+    });
+    updateRequest.flush({
+      ...quote,
+      id: 'server-quote-6',
+      requestStatus: 'CONFIRMED',
+      paymentStatus: 'DEPOSIT_RECEIVED'
     });
 
-    quoteData.updateStatus('quote-1', 'confirmed', 'deposit-received');
-
-    const persistedQuotes = JSON.parse(localStorage.getItem('maye-pets.quotes') ?? '[]');
-    expect(persistedQuotes[0].requestStatus).toBe('confirmed');
-    expect(persistedQuotes[0].paymentStatus).toBe('deposit-received');
+    expect(quoteData.quotes[0].requestStatus).toBe('confirmed');
+    expect(quoteData.quotes[0].paymentStatus).toBe('deposit-received');
   });
 });

@@ -8,7 +8,7 @@ import { debounceTime, forkJoin, map, Subject, switchMap } from 'rxjs';
 import { PetService, ServiceCatalogService } from '../services/service-catalog.service';
 import { ClientDataService } from '../clients/client-data.service';
 import { Client, NewClient } from '../clients/client.model';
-import { QuoteDataService, SavedQuote } from './quote-data.service';
+import { NewQuote, QuoteDataService, SavedQuote } from './quote-data.service';
 
 interface QuotePet {
   name: string;
@@ -69,6 +69,10 @@ export class QuotesComponent {
   clients: Client[] = [];
   clientsLoading = true;
   clientErrorMessage = '';
+  serviceErrorMessage = '';
+  quotesErrorMessage = '';
+  servicesLoading = true;
+  quotesLoading = true;
   isSavingQuote = false;
   scheduleMode: 'daily' | 'weekly' = 'daily';
   selectedWeekdays = [2, 4];
@@ -86,9 +90,26 @@ export class QuotesComponent {
     private readonly quoteData: QuoteDataService,
     destroyRef: DestroyRef
   ) {
-    const firstActiveService = this.serviceCatalog.activeServices[0];
-    if (firstActiveService) this.serviceType = firstActiveService.id;
-    this.updateServiceRate(route.snapshot.queryParamMap.get('service') ?? this.serviceType);
+    const requestedServiceId = route.snapshot.queryParamMap.get('service');
+    this.serviceCatalog.loadServices().subscribe({
+      next: (services) => {
+        const selectedService = services.find((service) => service.id === requestedServiceId && service.active)
+          ?? services.find((service) => service.active);
+        if (selectedService) this.updateServiceRate(selectedService.id);
+      },
+      error: (error: unknown) => {
+        this.serviceErrorMessage = this.describeApiError(error, 'Não foi possível carregar os serviços.');
+        this.servicesLoading = false;
+      },
+      complete: () => this.servicesLoading = false
+    });
+    this.quoteData.loadQuotes().subscribe({
+      error: (error: unknown) => {
+        this.quotesErrorMessage = this.describeApiError(error, 'Não foi possível carregar os orçamentos.');
+        this.quotesLoading = false;
+      },
+      complete: () => this.quotesLoading = false
+    });
     this.loadClients();
     this.clientSearchTerms.pipe(
       debounceTime(250),
@@ -265,6 +286,7 @@ export class QuotesComponent {
   }
 
   saveQuote(): void {
+    if (this.isSavingQuote) return;
     if (!this.serviceCatalog.findActiveById(this.serviceType)) {
       this.savedMessage = 'Selecione um serviço ativo para preparar o orçamento.';
       return;
@@ -301,7 +323,6 @@ export class QuotesComponent {
     this.savedMessage = '';
     if (existingClient) {
       this.saveQuoteForClient(existingClient.id);
-      this.isSavingQuote = false;
       return;
     }
 
@@ -329,16 +350,14 @@ export class QuotesComponent {
       error: (error: unknown) => {
         this.savedMessage = this.describeApiError(error, 'Não foi possível cadastrar o cliente e salvar o orçamento.');
         this.isSavingQuote = false;
-      },
-      complete: () => this.isSavingQuote = false
+      }
     });
   }
 
   private saveQuoteForClient(clientId: string): void {
     const issuedAt = new Date();
     const quoteNumber = this.createQuoteNumber(issuedAt);
-    const quote: SavedQuote = {
-      id: quoteNumber,
+    const quote: NewQuote = {
       clientName: this.clientName.trim(),
       clientId,
       serviceId: this.serviceType,
@@ -348,7 +367,7 @@ export class QuotesComponent {
       petCount: this.pets.length,
       occurrenceCount: this.occurrenceCount,
       total: this.total,
-      createdOn: issuedAt.toLocaleDateString('pt-BR'),
+      createdOn: issuedAt.toISOString().slice(0, 10),
       quoteNumber,
       issuedAt: issuedAt.toISOString(),
       petDetails: this.pets.map((pet) => ({
@@ -368,8 +387,16 @@ export class QuotesComponent {
       requestStatus: 'pending',
       paymentStatus: 'pending'
     };
-    this.quoteData.add(quote);
-    this.savedMessage = `Orçamento de ${this.formatCurrency(quote.total)} salvo para ${quote.clientName}.`;
+    this.quoteData.add(quote).subscribe({
+      next: (savedQuote: SavedQuote) => {
+        this.savedMessage = `Orçamento de ${this.formatCurrency(savedQuote.total)} salvo para ${savedQuote.clientName}.`;
+      },
+      error: (error: unknown) => {
+        this.savedMessage = this.describeApiError(error, 'Não foi possível salvar o orçamento.');
+        this.isSavingQuote = false;
+      },
+      complete: () => this.isSavingQuote = false
+    });
   }
 
   private loadClients(): void {

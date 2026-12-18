@@ -23,6 +23,7 @@ export class AppComponent {
       dashboard: 'Painel',
       clientes: 'Clientes e pets',
       servicos: 'Serviços',
+      agenda: 'Agenda',
       orcamentos: 'Orçamentos',
       atendimentos: 'Atendimento'
     };

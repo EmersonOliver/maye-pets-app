@@ -4,6 +4,7 @@
 </div>
 
 @if (feedbackMessage) { <p class="client-feedback" role="status">{{ feedbackMessage }}</p> }
+@if (quotesLoading) { <p class="quote-loading-note">Carregando orçamentos...</p> }
 
 <section class="attendance-dashboard" aria-label="Resumo de orçamentos e atendimentos">
   <a class="attendance-dashboard-card" routerLink="/orcamentos">
@@ -27,7 +28,7 @@
           @for (quote of pendingQuotes; track quote.id) {
             <div class="pending-quote-row">
               <div><strong>{{ quote.clientName }}</strong><small>{{ quote.serviceName }} · {{ formatCurrency(quote.total) }} · {{ quote.quoteNumber }}</small></div>
-              <button class="button button-quiet" type="button" (click)="approveQuote(quote)"><i class="bi bi-check2-circle"></i> Aprovar</button>
+              <button class="button button-quiet" type="button" [disabled]="isSavingQuoteStatus" (click)="approveQuote(quote)"><i class="bi bi-check2-circle"></i> Aprovar</button>
             </div>
           }
         </div>

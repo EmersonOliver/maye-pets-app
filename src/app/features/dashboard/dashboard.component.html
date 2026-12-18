@@ -27,10 +27,10 @@
     <span class="stat-note">3 visitas · 2 hospedagens</span>
   </article>
   <article class="stat-card">
-    <div class="stat-icon butter"><i class="bi bi-house-heart"></i></div>
-    <span class="stat-label">Vagas no hotelzinho</span>
-    <strong class="stat-value">3 <small>/ 8</small></strong>
-    <span class="stat-note">Espaço disponível</span>
+    <div class="stat-icon butter"><i class="bi bi-calendar2-week"></i></div>
+    <span class="stat-label">Próximos atendimentos</span>
+    <strong class="stat-value">{{ upcomingBookingCount }}</strong>
+    <span class="stat-note">Na sua agenda</span>
   </article>
 </section>
 
@@ -38,31 +38,29 @@
   <article class="panel agenda-panel">
     <div class="panel-heading">
       <div><h2>Próximos cuidados</h2><p>Seu dia, organizado com carinho</p></div>
-      <button class="text-button" type="button">Ver agenda <i class="bi bi-arrow-right"></i></button>
+      <a class="text-button" routerLink="/agenda">Ver agenda <i class="bi bi-arrow-right"></i></a>
     </div>
     <div class="agenda-list">
-      @for (booking of nextBookings; track booking.time) {
+      @for (booking of nextBookings; track booking.id) {
         <div class="agenda-item">
-          <span class="agenda-time">{{ booking.time }}</span>
+          <span class="agenda-time">{{ booking.dateLabel }}</span>
           <span class="pet-avatar" [class.mint]="booking.color === 'mint'" [class.peach]="booking.color === 'peach'" [class.lavender]="booking.color === 'lavender'"><i class="bi {{ booking.icon }}"></i></span>
-          <div class="agenda-description"><strong>{{ booking.name }}</strong><span>{{ booking.detail }}</span></div>
-          <i class="bi bi-chevron-right agenda-chevron"></i>
+          <div class="agenda-description"><strong>{{ booking.petNames }}</strong><span>{{ booking.serviceName }} · {{ booking.clientName }}</span></div>
         </div>
+      } @empty {
+        <div class="agenda-empty"><i class="bi bi-calendar2-check"></i><span>Nenhum próximo atendimento cadastrado.</span></div>
       }
     </div>
-    <div class="agenda-footer"><i class="bi bi-info-circle"></i> Você ainda tem 2 atendimentos depois das 14h.</div>
+    @if (additionalUpcomingCount) { <div class="agenda-footer"><i class="bi bi-info-circle"></i> E mais {{ additionalUpcomingCount }} {{ additionalUpcomingCount === 1 ? 'atendimento' : 'atendimentos' }} na agenda.</div> }
   </article>
 
-  <article class="panel capacity-panel">
-    <div class="panel-heading"><div><h2>Hotelzinho</h2><p>Ocupação desta semana</p></div><span class="soft-tag">Semana atual</span></div>
-    <div class="capacity-content">
-      <div class="capacity-ring"><div><strong>5</strong><span>de 8 vagas</span></div></div>
-      <div class="capacity-legend">
-        <span><i class="legend-dot filled"></i> 5 pets hospedados</span>
-        <span><i class="legend-dot available"></i> 3 vagas disponíveis</span>
-      </div>
+  <article class="panel hotel-status-panel">
+    <div class="panel-heading"><div><h2>Hotelzinho</h2><p>Atendimentos de hospedagem</p></div><span class="soft-tag">Em andamento</span></div>
+    <div class="hotel-status-content">
+      <span class="hotel-status-icon lavender"><i class="bi bi-house-heart"></i></span>
+      <div><strong>{{ hotelInProgressCount }}</strong><span>{{ hotelInProgressCount === 1 ? 'atendimento' : 'atendimentos' }} em andamento</span></div>
     </div>
-    <a class="capacity-link" routerLink="/servicos">Ver disponibilidade <i class="bi bi-arrow-right"></i></a>
+    <a class="hotel-agenda-link" routerLink="/atendimentos/acompanhamento">Acompanhar atendimentos <i class="bi bi-arrow-right"></i></a>
   </article>
 </section>
 

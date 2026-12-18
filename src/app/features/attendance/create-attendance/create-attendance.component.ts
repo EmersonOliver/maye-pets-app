@@ -17,11 +17,23 @@ export class CreateAttendanceComponent {
   selectedQuoteId = '';
   additionalRange: AttendanceDateRange = { id: 1, startDate: '', endDate: '' };
   feedbackMessage = '';
+  isSavingQuoteStatus = false;
+  quotesLoading = true;
 
   constructor(
     private readonly quoteData: QuoteDataService,
     private readonly attendanceData: AttendanceDataService
-  ) {}
+  ) {
+    this.quoteData.loadQuotes().subscribe({
+      error: (error: unknown) => {
+        this.feedbackMessage = error instanceof Error
+          ? `Não foi possível carregar os orçamentos. ${error.message}`
+          : 'Não foi possível carregar os orçamentos.';
+        this.quotesLoading = false;
+      },
+      complete: () => this.quotesLoading = false
+    });
+  }
 
   get approvedQuotes(): readonly SavedQuote[] {
     return this.quoteData.quotes
@@ -83,9 +95,21 @@ export class CreateAttendanceComponent {
   }
 
   approveQuote(quote: SavedQuote): void {
-    this.quoteData.updateStatus(quote.id, 'confirmed', quote.paymentStatus);
-    this.selectedQuoteId = quote.id;
-    this.feedbackMessage = `Orçamento ${quote.quoteNumber ?? ''} confirmado e selecionado.`;
+    if (this.isSavingQuoteStatus) return;
+    this.isSavingQuoteStatus = true;
+    this.quoteData.updateStatus(quote.id, 'confirmed', quote.paymentStatus).subscribe({
+      next: (updatedQuote) => {
+        this.selectedQuoteId = updatedQuote.id;
+        this.feedbackMessage = `Orçamento ${updatedQuote.quoteNumber ?? ''} confirmado e selecionado.`;
+      },
+      error: (error: unknown) => {
+        this.feedbackMessage = error instanceof Error
+          ? `Não foi possível confirmar o orçamento. ${error.message}`
+          : 'Não foi possível confirmar o orçamento.';
+        this.isSavingQuoteStatus = false;
+      },
+      complete: () => this.isSavingQuoteStatus = false
+    });
   }
 
   startAttendance(): void {

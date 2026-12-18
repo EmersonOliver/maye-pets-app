@@ -58,6 +58,8 @@
 
     <section class="panel quote-section">
       <div class="section-title"><span class="step-number">02</span><div><h2>Qual cuidado você precisa?</h2><p>Escolha o serviço e personalize o período.</p></div></div>
+      @if (servicesLoading) { <small class="quote-loading-note">Carregando serviços...</small> }
+      @if (serviceErrorMessage) { <p class="client-feedback client-feedback-error" role="alert">{{ serviceErrorMessage }}</p> }
       <label class="field"><span>Tipo de serviço</span><select name="serviceType" [(ngModel)]="serviceType" (ngModelChange)="updateServiceRate($event)">@for (service of services; track service.id) { <option [value]="service.id">{{ service.title }}</option> }</select></label>
       <label class="field quote-period">
         <span>Frequência do atendimento</span>
@@ -154,12 +156,13 @@
     <p class="summary-caption">Valor estimado, sujeito à confirmação de disponibilidade e detalhes do atendimento.</p>
     <button class="button button-primary summary-submit" type="button" [disabled]="isSavingQuote" (click)="saveQuote()"><i class="bi" [class.bi-check2-circle]="!isSavingQuote" [class.bi-hourglass-split]="isSavingQuote"></i> {{ isSavingQuote ? 'Salvando...' : 'Preparar orçamento' }}</button>
     @if (savedMessage) { <p class="quote-feedback" role="status">{{ savedMessage }}</p> }
+    @if (quotesErrorMessage) { <p class="client-feedback client-feedback-error" role="alert">{{ quotesErrorMessage }}</p> }
     <div class="rate-disclaimer"><i class="bi bi-info-circle"></i><span>Valores-base demonstrativos. Vacinação, vermifugação e castração são registradas para orientar o atendimento, não alteram automaticamente o preço.</span></div>
   </aside>
 </div>
 @if (savedQuotes.length) {
   <section class="panel saved-quotes">
-    <div class="panel-heading"><div><h2>Orçamentos recentes</h2><p>Salvos neste dispositivo</p></div><span class="count-pill">{{ savedQuotes.length }}</span></div>
+    <div class="panel-heading"><div><h2>Orçamentos recentes</h2><p>Sincronizados com o sistema</p></div><span class="count-pill">{{ savedQuotes.length }}</span></div>
     <div class="saved-quote-list">
       @for (quote of savedQuotes; track $index) {
         <div class="saved-quote-row">
@@ -176,6 +179,7 @@
     </div>
   </section>
 }
+@if (quotesLoading && !savedQuotes.length) { <p class="quote-loading-note">Carregando orçamentos...</p> }
 @if (printableQuote; as quote) {
   <article class="print-document">
     <header class="print-header">
