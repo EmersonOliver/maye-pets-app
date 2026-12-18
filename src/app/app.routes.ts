@@ -15,6 +15,19 @@ export const routes: Routes = [
     loadComponent: () => import('./features/services/services.component').then((module) => module.ServicesComponent)
   },
   {
+    path: 'orcamentos/atendimentos',
+    redirectTo: 'atendimentos/acompanhamento',
+    pathMatch: 'full'
+  },
+  {
+    path: 'atendimentos/criar',
+    loadComponent: () => import('./features/attendance/create-attendance/create-attendance.component').then((module) => module.CreateAttendanceComponent)
+  },
+  {
+    path: 'atendimentos/acompanhamento',
+    loadComponent: () => import('./features/quotes/quote-tracking/quote-tracking.component').then((module) => module.QuoteTrackingComponent)
+  },
+  {
     path: 'orcamentos',
     loadComponent: () => import('./features/quotes/quotes.component').then((module) => module.QuotesComponent)
   },

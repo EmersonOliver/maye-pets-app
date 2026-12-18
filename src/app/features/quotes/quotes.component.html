@@ -1,12 +1,59 @@
 <div class="page-heading">
   <div><span class="eyebrow">PLANEJAMENTO DE CUIDADOS</span><h1>Monte seu orçamento</h1><p class="page-subtitle">Personalize cada detalhe para encontrar o cuidado ideal.</p></div>
-  <span class="draft-tag"><i class="bi bi-circle-fill"></i> Rascunho</span>
+  <a class="button button-quiet" routerLink="/atendimentos/acompanhamento"><i class="bi bi-clipboard2-check"></i> Acompanhar atendimentos</a>
 </div>
 <div class="quote-layout">
   <form class="quote-form">
     <section class="panel quote-section">
       <div class="section-title"><span class="step-number">01</span><div><h2>Quem está buscando cuidado?</h2><p>Vamos começar conhecendo a família.</p></div></div>
-      <label class="field"><span>Nome do cliente ou responsável</span><input name="clientName" [(ngModel)]="clientName" placeholder="Ex.: Mariana Oliveira"></label>
+      <div class="field client-search-field">
+        <span>Cliente</span>
+        <div class="client-search-box">
+          <i class="bi bi-search"></i>
+          <input
+            name="clientSearchTerm"
+            [(ngModel)]="clientSearchTerm"
+            (ngModelChange)="onClientSearchTermChange($event)"
+            (focus)="openClientSearch()"
+            type="search"
+            autocomplete="off"
+            placeholder="Buscar por nome ou telefone">
+          @if (selectedClientId) {
+            <button type="button" class="client-search-clear" aria-label="Limpar cliente selecionado" (click)="clearClientSelection()"><i class="bi bi-x-lg"></i></button>
+          }
+        </div>
+        @if (clientSearchOpen) {
+          <div class="client-search-results" role="listbox">
+            <button type="button" class="client-search-option client-search-new" (click)="clearClientSelection(); clientSearchOpen = false">
+              <i class="bi bi-person-plus"></i>
+              <span><strong>Adicionar novo cliente</strong><small>O cadastro será feito ao salvar o orçamento</small></span>
+            </button>
+            @for (client of clientSearchResults; track client.id) {
+              <button type="button" class="client-search-option" (click)="selectClient(client.id)">
+                <i class="bi bi-person"></i>
+                <span><strong>{{ client.name }}</strong><small>{{ client.phone }}@if (client.email) { · {{ client.email }} }</small></span>
+              </button>
+            } @empty {
+              @if (clientSearchTerm.trim().length >= 2 && !clientsLoading) {
+                <p class="client-search-empty">Nenhum cliente encontrado para esta busca.</p>
+              }
+            }
+          </div>
+        }
+      </div>
+      @if (clientsLoading) { <small class="quote-loading-note">Carregando clientes cadastrados...</small> }
+      @if (clientErrorMessage) { <p class="client-feedback client-feedback-error" role="alert">{{ clientErrorMessage }} Você ainda pode cadastrar um novo cliente.</p> }
+      @if (!selectedClientId) {
+        <div class="form-grid quote-customer-fields">
+          <label class="field"><span>Nome do cliente ou responsável <b>*</b></span><input name="clientName" [(ngModel)]="clientName" required placeholder="Ex.: Mariana Oliveira"></label>
+          <label class="field"><span>Telefone <b>*</b></span><input name="clientPhone" [(ngModel)]="clientPhone" required type="tel" placeholder="(11) 99999-9999"></label>
+          <label class="field"><span>E-mail</span><input name="clientEmail" [(ngModel)]="clientEmail" type="email" placeholder="cliente@email.com"></label>
+          <label class="field"><span>Endereço</span><input name="clientAddress" [(ngModel)]="clientAddress" placeholder="Rua, número, bairro e cidade"></label>
+        </div>
+        <p class="quote-customer-note"><i class="bi bi-person-plus"></i> O cliente e os pets serão cadastrados automaticamente ao salvar o orçamento.</p>
+      } @else {
+        <div class="selected-customer"><i class="bi bi-person-check"></i><span><strong>{{ clientName }}</strong><small>{{ clientPhone }}</small></span></div>
+      }
     </section>
 
     <section class="panel quote-section">
@@ -68,7 +115,8 @@
         <div class="quote-pet">
           <div class="pet-form-title"><strong><i class="bi bi-heart-fill"></i> Pet {{ $index + 1 }}</strong>@if (pets.length > 1) { <button class="remove-button" type="button" aria-label="Remover pet" (click)="removePet($index)"><i class="bi bi-trash3"></i></button> }</div>
           <div class="form-grid pet-grid">
-            <label class="field"><span>Espécie</span><input [name]="'species' + $index" [(ngModel)]="pet.species" list="pet-species-options"></label>
+            <label class="field"><span>Nome do pet <b>*</b></span><input [name]="'petName' + $index" [(ngModel)]="pet.name" required placeholder="Ex.: Luna"></label>
+            <label class="field"><span>Espécie <b>*</b></span><input [name]="'species' + $index" [(ngModel)]="pet.species" required list="pet-species-options"></label>
             <label class="field"><span>Porte</span><select [name]="'size' + $index" [(ngModel)]="pet.size"><option>Pequeno</option><option>Médio</option><option>Grande</option><option>Não se aplica</option></select></label>
             <label class="field"><span>Peso aproximado (kg)</span><input [name]="'weight' + $index" type="number" min="0" step="0.1" [(ngModel)]="pet.weight"></label>
             <label class="field"><span>Ajuste individual (R$)</span><input [name]="'priceAdjustment' + $index" type="number" min="0" step="1" [(ngModel)]="pet.priceAdjustment"></label>
@@ -104,7 +152,7 @@
     <div class="total-label">Estimativa total</div>
     <div class="total-price">{{ formatCurrency(total) }}</div>
     <p class="summary-caption">Valor estimado, sujeito à confirmação de disponibilidade e detalhes do atendimento.</p>
-    <button class="button button-primary summary-submit" type="button" (click)="saveQuote()"><i class="bi bi-check2-circle"></i> Preparar orçamento</button>
+    <button class="button button-primary summary-submit" type="button" [disabled]="isSavingQuote" (click)="saveQuote()"><i class="bi" [class.bi-check2-circle]="!isSavingQuote" [class.bi-hourglass-split]="isSavingQuote"></i> {{ isSavingQuote ? 'Salvando...' : 'Preparar orçamento' }}</button>
     @if (savedMessage) { <p class="quote-feedback" role="status">{{ savedMessage }}</p> }
     <div class="rate-disclaimer"><i class="bi bi-info-circle"></i><span>Valores-base demonstrativos. Vacinação, vermifugação e castração são registradas para orientar o atendimento, não alteram automaticamente o preço.</span></div>
   </aside>
@@ -119,7 +167,7 @@
           <span class="saved-quote-client">
             <strong>{{ quote.clientName }}</strong>
             <small>{{ quote.serviceName }} · {{ quote.frequencyDescription }} · {{ quote.periodDescription }} · {{ quote.petCount }} {{ quote.petCount === 1 ? 'pet' : 'pets' }} · {{ quote.occurrenceCount }} {{ quote.occurrenceCount === 1 ? 'atendimento' : 'atendimentos' }}</small>
-            <small>Gerado em {{ formatIssuedAt(quote.issuedAt) }} · {{ formatQuoteReference(quote.quoteNumber) }}</small>
+            <small>Gerado em {{ formatIssuedAt(quote.issuedAt) }} · {{ formatQuoteReference(quote.quoteNumber) }} · {{ quote.requestStatus === 'pending' ? 'Pendente' : quote.requestStatus }}</small>
           </span>
           <strong class="saved-quote-total">{{ formatCurrency(quote.total) }}</strong>
           <button class="saved-quote-print" type="button" [attr.aria-label]="'Imprimir orçamento para ' + quote.clientName" (click)="printQuote(quote)"><i class="bi bi-printer"></i><span>Imprimir</span></button>

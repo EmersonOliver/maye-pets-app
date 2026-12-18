@@ -1,0 +1,76 @@
+<div class="page-heading">
+  <div><span class="eyebrow">NOVO ATENDIMENTO</span><h1>Criar atendimento</h1><p class="page-subtitle">Inicie um atendimento a partir de um orçamento confirmado e registre adicionais.</p></div>
+  <a class="button button-quiet" routerLink="/atendimentos/acompanhamento"><i class="bi bi-clipboard2-check"></i> Acompanhar atendimentos</a>
+</div>
+
+@if (feedbackMessage) { <p class="client-feedback" role="status">{{ feedbackMessage }}</p> }
+
+<section class="attendance-dashboard" aria-label="Resumo de orçamentos e atendimentos">
+  <a class="attendance-dashboard-card" routerLink="/orcamentos">
+    <span class="attendance-dashboard-icon mint"><i class="bi bi-receipt"></i></span>
+    <span class="attendance-dashboard-copy"><small>Orçamentos gerados</small><strong>{{ quoteCount }}</strong><span>{{ approvedQuoteCount }} aprovados</span></span>
+    <i class="bi bi-arrow-up-right attendance-dashboard-link"></i>
+  </a>
+  <a class="attendance-dashboard-card" routerLink="/atendimentos/acompanhamento">
+    <span class="attendance-dashboard-icon peach"><i class="bi bi-calendar2-check"></i></span>
+    <span class="attendance-dashboard-copy"><small>Atendimentos iniciados</small><strong>{{ attendanceCount }}</strong><span>Ver lista e atualizar status</span></span>
+    <i class="bi bi-arrow-up-right attendance-dashboard-link"></i>
+  </a>
+</section>
+
+<section class="attendance-form-column">
+    <form class="panel attendance-form" (ngSubmit)="startAttendance()">
+      <div class="panel-heading"><div><h2>Selecionar orçamento aprovado</h2><p>Somente orçamentos confirmados podem iniciar atendimento.</p></div></div>
+      @if (pendingQuotes.length) {
+        <div class="pending-quote-list">
+          <div class="pending-quote-list-heading"><strong>Orçamentos pendentes</strong><span>{{ pendingQuotes.length }} recente{{ pendingQuotes.length === 1 ? '' : 's' }}</span></div>
+          @for (quote of pendingQuotes; track quote.id) {
+            <div class="pending-quote-row">
+              <div><strong>{{ quote.clientName }}</strong><small>{{ quote.serviceName }} · {{ formatCurrency(quote.total) }} · {{ quote.quoteNumber }}</small></div>
+              <button class="button button-quiet" type="button" (click)="approveQuote(quote)"><i class="bi bi-check2-circle"></i> Aprovar</button>
+            </div>
+          }
+        </div>
+      }
+      @if (approvedQuotes.length) {
+        <label class="field">
+          <span>Orçamento</span>
+          <select name="selectedQuoteId" [(ngModel)]="selectedQuoteId">
+            <option value="">Selecione um orçamento</option>
+            @for (quote of approvedQuotes; track quote.id) {
+              <option [value]="quote.id">{{ quote.quoteNumber }} · {{ quote.clientName }} · {{ quote.serviceName }} · {{ formatCurrency(quote.total) }}</option>
+            }
+          </select>
+        </label>
+        @if (selectedQuote) {
+          <div class="attendance-quote-summary">
+            <div><span>Cliente</span><strong>{{ selectedQuote.clientName }}</strong></div>
+            <div><span>Serviço</span><strong>{{ selectedQuote.serviceName }}</strong></div>
+            <div><span>Período</span><strong>{{ selectedQuote.periodDescription }}</strong></div>
+            <div><span>Total</span><strong>{{ formatCurrency(selectedQuote.total) }}</strong></div>
+          </div>
+        }
+        <div class="form-actions"><button class="button button-primary" type="submit"><i class="bi bi-play-circle"></i> Iniciar atendimento</button></div>
+      } @else {
+        <div class="tracking-empty"><i class="bi bi-receipt"></i><strong>Nenhum orçamento confirmado</strong><span>Confirme um orçamento na tela de acompanhamento antes de iniciar.</span><a class="button button-primary" routerLink="/atendimentos/acompanhamento">Acompanhar orçamentos</a></div>
+      }
+    </form>
+
+    @if (selectedQuoteId) {
+      <form class="panel attendance-additional" (ngSubmit)="addAdditional()">
+        <div class="panel-heading"><div><h2>Adicionar diária ou período extra</h2><p>O valor será calculado com a mesma tabela do orçamento.</p></div></div>
+        <div class="date-range-fields">
+          <label class="field"><span>Data inicial</span><input name="additionalStart" type="date" [(ngModel)]="additionalRange.startDate"></label>
+          <span class="date-range-separator"><i class="bi bi-arrow-right"></i></span>
+          <label class="field"><span>Data final</span><input name="additionalEnd" type="date" [(ngModel)]="additionalRange.endDate"></label>
+        </div>
+        <div class="additional-summary">
+          <span>{{ additionalOccurrenceCount }} {{ additionalOccurrenceCount === 1 ? 'atendimento adicional' : 'atendimentos adicionais' }}</span>
+          <div><span>Cuidado</span><strong>{{ formatCurrency(additionalCareAmount) }}</strong></div>
+          @if (additionalTravelAmount) { <div><span>Deslocamento</span><strong>{{ formatCurrency(additionalTravelAmount) }}</strong></div> }
+          <div class="additional-total"><span>Diferença a cobrar</span><strong>{{ formatCurrency(additionalTotal) }}</strong></div>
+        </div>
+        <div class="form-actions"><button class="button button-primary" type="submit"><i class="bi bi-plus-circle"></i> Adicionar ao atendimento</button></div>
+      </form>
+    }
+</section>

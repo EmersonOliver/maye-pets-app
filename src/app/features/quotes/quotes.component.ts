@@ -1,9 +1,17 @@
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { debounceTime, forkJoin, map, Subject, switchMap } from 'rxjs';
 import { PetService, ServiceCatalogService } from '../services/service-catalog.service';
+import { ClientDataService } from '../clients/client-data.service';
+import { Client, NewClient } from '../clients/client.model';
+import { QuoteDataService, SavedQuote } from './quote-data.service';
 
 interface QuotePet {
+  name: string;
   species: string;
   size: string;
   weight: number;
@@ -24,42 +32,12 @@ interface NumericDateRange {
   end: number;
 }
 
-interface SavedQuote {
-  clientName: string;
-  serviceId?: string;
-  serviceName: string;
-  frequencyDescription: string;
-  periodDescription: string;
-  petCount: number;
-  occurrenceCount: number;
-  total: number;
-  createdOn: string;
-  quoteNumber?: string;
-  issuedAt?: string;
-  petDetails?: SavedQuotePet[];
-  careSubtotal?: number;
-  travelFeePerOccurrence?: number;
-  travelTotal?: number;
-}
-
-interface SavedQuotePet {
-  species: string;
-  size: string;
-  weight: number;
-  vaccinated: boolean;
-  dewormed: boolean;
-  neutered: boolean;
-  unitRate: number;
-  subtotal: number;
-}
-
-const STORAGE_KEY = 'maye-pets.quotes';
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 @Component({
   selector: 'app-quotes',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './quotes.component.html'
 })
 export class QuotesComponent {
@@ -81,21 +59,56 @@ export class QuotesComponent {
   baseRate = 65;
   pets: QuotePet[] = [this.createPet()];
   clientName = '';
+  clientPhone = '';
+  clientEmail = '';
+  clientAddress = '';
+  selectedClientId = '';
+  clientSearchTerm = '';
+  clientSearchResults: Client[] = [];
+  clientSearchOpen = false;
+  clients: Client[] = [];
+  clientsLoading = true;
+  clientErrorMessage = '';
+  isSavingQuote = false;
   scheduleMode: 'daily' | 'weekly' = 'daily';
   selectedWeekdays = [2, 4];
   dateRanges: DateRange[] = [this.createDateRange()];
   travelFee = 12;
   savedMessage = '';
   printableQuote: SavedQuote | null = null;
-  readonly savedQuotes: SavedQuote[];
   private nextDateRangeId = 2;
+  private readonly clientSearchTerms = new Subject<string>();
 
-  constructor(route: ActivatedRoute, private readonly serviceCatalog: ServiceCatalogService) {
-    const storedQuotes = localStorage.getItem(STORAGE_KEY);
-    this.savedQuotes = storedQuotes ? JSON.parse(storedQuotes) as SavedQuote[] : [];
+  constructor(
+    route: ActivatedRoute,
+    private readonly serviceCatalog: ServiceCatalogService,
+    private readonly clientData: ClientDataService,
+    private readonly quoteData: QuoteDataService,
+    destroyRef: DestroyRef
+  ) {
     const firstActiveService = this.serviceCatalog.activeServices[0];
     if (firstActiveService) this.serviceType = firstActiveService.id;
     this.updateServiceRate(route.snapshot.queryParamMap.get('service') ?? this.serviceType);
+    this.loadClients();
+    this.clientSearchTerms.pipe(
+      debounceTime(250),
+      switchMap((term) => this.searchClients(term)),
+      takeUntilDestroyed(destroyRef)
+    ).subscribe({
+      next: (clients) => {
+        this.clientSearchResults = clients;
+        this.clients = this.mergeClients(this.clients, clients);
+        this.clientsLoading = false;
+      },
+      error: (error: unknown) => {
+        this.clientErrorMessage = this.describeApiError(error, 'Não foi possível buscar os clientes.');
+        this.clientsLoading = false;
+      }
+    });
+  }
+
+  get savedQuotes(): readonly SavedQuote[] {
+    return this.quoteData.quotes;
   }
 
   get services(): readonly PetService[] {
@@ -149,6 +162,53 @@ export class QuotesComponent {
     return this.occurrenceCount * (this.petRate + (this.usesTravelFee ? Math.max(0, this.travelFee) : 0));
   }
 
+  selectClient(clientId: string): void {
+    this.selectedClientId = clientId;
+    const client = this.clients.find((item) => item.id === clientId)
+      ?? this.clientSearchResults.find((item) => item.id === clientId);
+    this.clientSearchOpen = false;
+    this.clientSearchTerm = client ? `${client.name} · ${client.phone}` : '';
+    this.clientName = client?.name ?? '';
+    this.clientPhone = client?.phone ?? '';
+    this.clientEmail = client?.email ?? '';
+    this.clientAddress = client?.address ?? '';
+    this.pets = client?.pets.length
+      ? client.pets.map((pet) => ({
+        name: pet.name,
+        species: pet.species,
+        size: pet.size,
+        weight: pet.weight ?? 0,
+        priceAdjustment: 0,
+        vaccinated: pet.vaccinated,
+        dewormed: pet.dewormed,
+        neutered: pet.neutered
+      }))
+      : [this.createPet()];
+  }
+
+  onClientSearchTermChange(term: string): void {
+    if (this.selectedClientId) {
+      this.clearClientSelection();
+    }
+    this.clientSearchTerm = term;
+    this.clientSearchOpen = true;
+    this.clientSearchTerms.next(term.trim());
+  }
+
+  openClientSearch(): void {
+    this.clientSearchOpen = true;
+  }
+
+  clearClientSelection(): void {
+    this.selectedClientId = '';
+    this.clientSearchTerm = '';
+    this.clientName = '';
+    this.clientPhone = '';
+    this.clientEmail = '';
+    this.clientAddress = '';
+    this.pets = [this.createPet()];
+  }
+
   updateServiceRate(serviceId: string): void {
     const service = this.serviceCatalog.findActiveById(serviceId);
     if (service) {
@@ -158,7 +218,7 @@ export class QuotesComponent {
   }
 
   addPet(): void {
-    this.pets.push(this.createPet());
+    this.pets.push(this.createPet(`Pet ${this.pets.length + 1}`));
   }
 
   addDateRange(): void {
@@ -213,6 +273,21 @@ export class QuotesComponent {
       this.savedMessage = 'Informe o nome do cliente para identificar o orçamento.';
       return;
     }
+    if (this.pets.some((pet) => !pet.name.trim() || !pet.species.trim())) {
+      this.savedMessage = 'Informe o nome e a espécie de cada pet para salvar o orçamento.';
+      return;
+    }
+    const existingClient = this.selectedClientId
+      ? this.clients.find((client) => client.id === this.selectedClientId)
+      : this.clientData.findActiveByName(this.clientName);
+    if (this.selectedClientId && !existingClient) {
+      this.savedMessage = 'O cliente selecionado não está mais disponível. Atualize a lista e tente novamente.';
+      return;
+    }
+    if (!existingClient && !this.clientPhone.trim()) {
+      this.savedMessage = 'Informe o telefone para cadastrar o novo cliente automaticamente.';
+      return;
+    }
     if (this.invalidDateRangeCount) {
       this.savedMessage = 'Revise as datas de início e fim de cada período.';
       return;
@@ -221,9 +296,51 @@ export class QuotesComponent {
       this.savedMessage = 'Selecione ao menos um dia da semana para calcular o orçamento.';
       return;
     }
+
+    this.isSavingQuote = true;
+    this.savedMessage = '';
+    if (existingClient) {
+      this.saveQuoteForClient(existingClient.id);
+      this.isSavingQuote = false;
+      return;
+    }
+
+    const newClient: NewClient = {
+      name: this.clientName.trim(),
+      phone: this.clientPhone.trim(),
+      email: this.clientEmail.trim() || null,
+      address: this.clientAddress.trim(),
+      pets: this.pets.map((pet) => ({
+        name: pet.name.trim(),
+        species: pet.species.trim(),
+        size: pet.size,
+        weight: pet.weight,
+        vaccinated: pet.vaccinated,
+        dewormed: pet.dewormed,
+        neutered: pet.neutered
+      }))
+    };
+    this.clientData.create(newClient).subscribe({
+      next: (createdClient) => {
+        this.clients = [createdClient, ...this.clients.filter((client) => client.id !== createdClient.id)];
+        this.selectedClientId = createdClient.id;
+        this.saveQuoteForClient(createdClient.id);
+      },
+      error: (error: unknown) => {
+        this.savedMessage = this.describeApiError(error, 'Não foi possível cadastrar o cliente e salvar o orçamento.');
+        this.isSavingQuote = false;
+      },
+      complete: () => this.isSavingQuote = false
+    });
+  }
+
+  private saveQuoteForClient(clientId: string): void {
     const issuedAt = new Date();
+    const quoteNumber = this.createQuoteNumber(issuedAt);
     const quote: SavedQuote = {
+      id: quoteNumber,
       clientName: this.clientName.trim(),
+      clientId,
       serviceId: this.serviceType,
       serviceName: this.selectedServiceName,
       frequencyDescription: this.frequencyDescription,
@@ -232,9 +349,10 @@ export class QuotesComponent {
       occurrenceCount: this.occurrenceCount,
       total: this.total,
       createdOn: issuedAt.toLocaleDateString('pt-BR'),
-      quoteNumber: this.createQuoteNumber(issuedAt),
+      quoteNumber,
       issuedAt: issuedAt.toISOString(),
       petDetails: this.pets.map((pet) => ({
+        name: pet.name,
         species: pet.species,
         size: pet.size,
         weight: pet.weight,
@@ -246,11 +364,48 @@ export class QuotesComponent {
       })),
       careSubtotal: this.petRate * this.occurrenceCount,
       travelFeePerOccurrence: this.usesTravelFee ? Math.max(0, this.travelFee) : 0,
-      travelTotal: this.usesTravelFee ? Math.max(0, this.travelFee) * this.occurrenceCount : 0
+      travelTotal: this.usesTravelFee ? Math.max(0, this.travelFee) * this.occurrenceCount : 0,
+      requestStatus: 'pending',
+      paymentStatus: 'pending'
     };
-    this.savedQuotes.unshift(quote);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.savedQuotes));
+    this.quoteData.add(quote);
     this.savedMessage = `Orçamento de ${this.formatCurrency(quote.total)} salvo para ${quote.clientName}.`;
+  }
+
+  private loadClients(): void {
+    this.clientsLoading = true;
+    this.clientData.searchClients({ active: true }).subscribe({
+      next: (clients) => this.clients = clients,
+      error: (error: unknown) => {
+        this.clientErrorMessage = this.describeApiError(error, 'Não foi possível carregar os clientes cadastrados.');
+        this.clientsLoading = false;
+      },
+      complete: () => this.clientsLoading = false
+    });
+  }
+
+  private searchClients(term: string) {
+    if (!term) {
+      return this.clientData.searchClients({ active: true });
+    }
+
+    this.clientsLoading = true;
+    return forkJoin([
+      this.clientData.searchClients({ name: term, active: true }),
+      this.clientData.searchClients({ phone: term, active: true })
+    ]).pipe(
+      map(([byName, byPhone]) => {
+        const unique = new Map<string, Client>();
+        for (const client of [...byName, ...byPhone]) unique.set(client.id, client);
+        return Array.from(unique.values());
+      })
+    );
+  }
+
+  private mergeClients(current: Client[], additions: Client[]): Client[] {
+    const unique = new Map<string, Client>();
+    for (const client of [...current, ...additions]) unique.set(client.id, client);
+    return Array.from(unique.values());
   }
 
   printQuote(quote: SavedQuote): void {
@@ -334,7 +489,18 @@ export class QuotesComponent {
     return `MP-${timestamp}-${crypto.randomUUID().toUpperCase()}`;
   }
 
-  private createPet(): QuotePet {
-    return { species: 'Cachorro', size: 'Médio', weight: 12, priceAdjustment: 0, vaccinated: true, dewormed: true, neutered: false };
+  private createPet(name = 'Pet 1'): QuotePet {
+    return { name, species: 'Cachorro', size: 'Médio', weight: 12, priceAdjustment: 0, vaccinated: true, dewormed: true, neutered: false };
+  }
+
+  private describeApiError(error: unknown, fallback: string): string {
+    if (error instanceof HttpErrorResponse) {
+      const detail = typeof error.error === 'string'
+        ? error.error
+        : error.error?.detail ?? error.error?.message;
+      return detail ? `${fallback} ${detail}` : `${fallback} (HTTP ${error.status}).`;
+    }
+    if (error instanceof Error) return `${fallback} ${error.message}`;
+    return fallback;
   }
 }

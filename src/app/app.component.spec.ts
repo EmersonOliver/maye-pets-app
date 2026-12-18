@@ -1,4 +1,5 @@
 import { NgZone } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AppComponent } from './app.component';
@@ -6,9 +7,10 @@ import { routes } from './app.routes';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
+    localStorage.removeItem('maye-pets.quotes');
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideRouter(routes)],
+      providers: [provideHttpClient(), provideRouter(routes)],
     }).compileComponents();
   });
 

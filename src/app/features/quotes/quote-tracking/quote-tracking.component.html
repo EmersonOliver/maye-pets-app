@@ -1,0 +1,81 @@
+<div class="page-heading">
+  <div><span class="eyebrow">ACOMPANHAMENTO DE ATENDIMENTOS</span><h1>Atendimentos</h1><p class="page-subtitle">Consulte os valores recebidos e atualize o andamento dos serviços.</p></div>
+  <a class="button button-primary" routerLink="/atendimentos/criar"><i class="bi bi-plus-lg"></i> Novo atendimento</a>
+</div>
+@if (statusMessage) { <p class="client-feedback" role="status">{{ statusMessage }}</p> }
+
+<section class="panel attendance-table-panel">
+  <div class="attendance-table-toolbar">
+    <div><h2>Atendimentos</h2><p>Mais recentes primeiro</p></div>
+    <div class="attendance-filters">
+      <label class="field"><span>Atendimento</span><select [(ngModel)]="requestStatusFilter" (ngModelChange)="resetPage()"><option value="all">Todos</option>@for (status of requestStatuses; track status.value) { <option [value]="status.value">{{ status.label }}</option> }</select></label>
+      <label class="field"><span>Pagamento</span><select [(ngModel)]="paymentStatusFilter" (ngModelChange)="resetPage()"><option value="all">Todos</option>@for (status of paymentStatuses; track status.value) { <option [value]="status.value">{{ status.label }}</option> }</select></label>
+    </div>
+  </div>
+
+  <p class="attendance-scroll-hint"><i class="bi bi-arrow-left-right"></i> Deslize horizontalmente para consultar todas as colunas.</p>
+  <div class="attendance-table-wrap">
+    <table class="attendance-table">
+      <thead><tr><th>ID</th><th>Cliente</th><th>Serviço</th><th>Criação</th><th>Status</th><th>Pagamento</th><th>Sinal recebido</th><th>Valor pago</th><th>Restante</th><th>Total</th><th>Ações</th></tr></thead>
+      <tbody>
+        @for (attendance of pagedAttendances; track attendance.id) {
+          <tr [class.attendance-row-editing]="editingAttendanceId === attendance.id">
+            <td><strong class="attendance-id">{{ formatAttendanceId(attendance.id) }}</strong></td>
+            <td><strong>{{ attendance.clientName }}</strong></td>
+            <td>{{ attendance.serviceName }}</td>
+            <td>{{ formatCreatedAt(attendance.createdAt) }}</td>
+            <td><span class="attendance-status status-{{ attendance.requestStatus }}">{{ requestStatusLabel(attendance.requestStatus) }}</span></td>
+            <td><span class="payment-status status-{{ attendance.paymentStatus }}">{{ paymentStatusLabel(attendance.paymentStatus) }}</span></td>
+            <td>{{ formatCurrency(attendance.depositAmount ?? 0) }}</td>
+            <td>{{ formatCurrency(paidAmount(attendance)) }}</td>
+            <td>{{ formatCurrency(remainingAmount(attendance)) }}</td>
+            <td><strong>{{ formatCurrency(attendance.total) }}</strong></td>
+            <td><div class="attendance-row-actions"><button type="button" class="attendance-edit" (click)="editingAttendanceId === attendance.id ? cancelEdit() : beginEdit(attendance)" [attr.aria-label]="'Editar pagamento de ' + attendance.clientName"><i class="bi" [class.bi-pencil]="editingAttendanceId !== attendance.id" [class.bi-x-lg]="editingAttendanceId === attendance.id"></i></button><button type="button" class="attendance-edit" (click)="printAttendance(attendance)" [attr.aria-label]="'Imprimir extrato de ' + attendance.clientName"><i class="bi bi-printer"></i></button></div></td>
+          </tr>
+          @if (editingAttendanceId === attendance.id) {
+            <tr class="attendance-editor-row">
+              <td colspan="11">
+                <div class="attendance-editor">
+                  <label class="field"><span>Status do atendimento</span><select [name]="'requestStatusEdit' + attendance.id" [(ngModel)]="draftRequestStatus">@for (status of requestStatuses; track status.value) { <option [value]="status.value">{{ status.label }}</option> }</select></label>
+                  <label class="field"><span>Status do pagamento</span><select [name]="'paymentStatusEdit' + attendance.id" [(ngModel)]="draftPaymentStatus">@for (status of paymentStatuses; track status.value) { <option [value]="status.value">{{ status.label }}</option> }</select></label>
+                  @if (draftPaymentStatus === 'deposit-received') {
+                    <label class="field"><span>Tipo de sinal</span><select [name]="'depositType' + attendance.id" [(ngModel)]="draftDepositType"><option value="percentage">Percentual (%)</option><option value="fixed">Valor em reais (R$)</option></select></label>
+                    <label class="field"><span>{{ draftDepositType === 'percentage' ? 'Percentual do sinal' : 'Valor do sinal' }}</span><div class="deposit-value-input"><input [name]="'depositValue' + attendance.id" type="number" min="0" [max]="draftDepositType === 'percentage' ? 100 : attendance.total" [step]="draftDepositType === 'percentage' ? 1 : 0.01" [(ngModel)]="draftDepositValue"><span>{{ draftDepositType === 'percentage' ? '%' : 'R$' }}</span></div></label>
+                  }
+                  <div class="payment-preview" aria-live="polite">
+                    <div><span>Sinal recebido</span><strong>{{ formatCurrency(previewDepositAmount(attendance)) }}</strong></div>
+                    <div><span>Valor pago</span><strong>{{ formatCurrency(previewPaidAmount(attendance)) }}</strong></div>
+                    <div><span>Restante</span><strong>{{ formatCurrency(previewRemainingAmount(attendance)) }}</strong></div>
+                    <div><span>Total</span><strong>{{ formatCurrency(attendance.total) }}</strong></div>
+                  </div>
+                  @if (editErrorMessage) { <p class="payment-edit-error" role="alert">{{ editErrorMessage }}</p> }
+                  <div class="attendance-editor-actions"><button type="button" class="button button-quiet" (click)="cancelEdit()">Cancelar</button><button type="button" class="button button-primary" (click)="saveEdit(attendance)"><i class="bi bi-check-lg"></i> Salvar alterações</button></div>
+                </div>
+              </td>
+            </tr>
+          }
+        } @empty {
+          <tr><td colspan="11" class="attendance-empty-row"><i class="bi bi-clipboard2"></i><strong>Nenhum atendimento iniciado</strong><span>Os atendimentos criados a partir de orçamentos aparecerão aqui.</span></td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (attendances.length) {
+    <div class="attendance-pagination">
+      <button class="button button-quiet" type="button" (click)="previousPage()" [disabled]="currentPage === 0"><i class="bi bi-chevron-left"></i> Anterior</button>
+      <span>Página {{ currentPage + 1 }} de {{ totalPages }}</span>
+      <button class="button button-quiet" type="button" (click)="nextPage()" [disabled]="currentPage + 1 >= totalPages">Próxima <i class="bi bi-chevron-right"></i></button>
+    </div>
+  }
+</section>
+
+@if (printableAttendance; as attendance) {
+  <article class="print-document">
+    <header class="print-header"><div><strong>Maye Pets</strong><span>Gestão e cuidado com carinho</span></div><h1>Extrato de atendimento</h1></header>
+    <div class="print-reference"><div><span>Atendimento</span><strong>{{ formatAttendanceId(attendance.id) }}</strong></div><div><span>Gerado em</span><strong>{{ formatCreatedAt(attendance.createdAt) }}</strong></div></div>
+    <section class="print-customer"><span>CLIENTE</span><strong>{{ attendance.clientName }}</strong></section>
+    <section class="print-details"><div><span>Serviço</span><strong>{{ attendance.serviceName }}</strong></div><div><span>Período</span><strong>{{ attendance.periodDescription }}</strong></div><div><span>Status</span><strong>{{ requestStatusLabel(attendance.requestStatus) }}</strong></div><div><span>Pagamento</span><strong>{{ paymentStatusLabel(attendance.paymentStatus) }}</strong></div></section>
+    <table class="print-table"><thead><tr><th>Descrição</th><th>Quantidade</th><th>Valor</th></tr></thead><tbody><tr><td>Orçamento aprovado</td><td>1 atendimento contratado</td><td>{{ formatCurrency(attendance.originalTotal) }}</td></tr>@for (addition of attendance.additionalServices; track addition.id) { <tr><td>Adicional · {{ addition.ranges[0].startDate }} a {{ addition.ranges[0].endDate }}</td><td>{{ addition.occurrenceCount }} dias</td><td>{{ formatCurrency(addition.totalAmount) }}</td></tr> }<tr><td>Sinal recebido</td><td>—</td><td>{{ formatCurrency(attendance.depositAmount ?? 0) }}</td></tr><tr><td>Valor pago</td><td>—</td><td>{{ formatCurrency(paidAmount(attendance)) }}</td></tr><tr><td>Restante</td><td>—</td><td>{{ formatCurrency(remainingAmount(attendance)) }}</td></tr></tbody><tfoot><tr><th colspan="2">Total</th><th>{{ formatCurrency(attendance.total) }}</th></tr></tfoot></table>
+  </article>
+}

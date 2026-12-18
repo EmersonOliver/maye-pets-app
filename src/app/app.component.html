@@ -16,9 +16,14 @@
       <a routerLink="/servicos" routerLinkActive="active">
         <i class="bi bi-house-heart"></i><span>Serviços</span>
       </a>
-      <a routerLink="/orcamentos" routerLinkActive="active">
-        <i class="bi bi-receipt"></i><span>Orçamentos</span><span class="nav-new">Novo</span>
-      </a>
+      <div class="nav-group">
+        <div class="nav-group-title"><i class="bi bi-calendar2-check"></i><span>Atendimento</span></div>
+        <div class="nav-submenu">
+          <a routerLink="/atendimentos/criar" routerLinkActive="active"><i class="bi bi-plus-circle"></i><span>Criar/Agendar Atendimento</span></a>
+          <a routerLink="/orcamentos" routerLinkActive="active"><i class="bi bi-receipt"></i><span>Criar/Consultar Orçamentos</span></a>
+          <a routerLink="/atendimentos/acompanhamento" routerLinkActive="active"><i class="bi bi-clipboard2-check"></i><span>Acompanhar Atendimentos</span></a>
+        </div>
+      </div>
     </nav>
 
     <div class="sidebar-bottom">
