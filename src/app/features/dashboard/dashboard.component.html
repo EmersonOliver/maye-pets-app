@@ -7,30 +7,51 @@
   <a class="button button-primary" routerLink="/orcamentos"><i class="bi bi-plus-lg"></i> Criar orçamento</a>
 </div>
 
-<section class="stats-grid" aria-label="Resumo da sua gestão">
+@if (dashboardLoading) { <p class="quote-loading-note">Carregando dashboard...</p> }
+@if (dashboardErrorMessage) { <p class="payment-edit-error" role="alert">{{ dashboardErrorMessage }} <button class="button button-quiet" type="button" (click)="loadDashboard()">Tentar novamente</button></p> }
+
+<section class="stats-grid" aria-label="Resumo da sua gestão e financeiro">
   <article class="stat-card">
     <div class="stat-icon mint"><i class="bi bi-people"></i></div>
     <span class="stat-label">Clientes ativos</span>
-    <strong class="stat-value">48</strong>
-    <span class="stat-note"><i class="bi bi-arrow-up-right"></i> 6 novos este mês</span>
+    <strong class="stat-value">{{ activeClientCount }}</strong>
+    <span class="stat-note"><i class="bi bi-arrow-up-right"></i> {{ newClientsThisMonth }} novos este mês</span>
   </article>
   <article class="stat-card">
     <div class="stat-icon peach"><i class="bi bi-heart"></i></div>
     <span class="stat-label">Pets cadastrados</span>
-    <strong class="stat-value">67</strong>
+    <strong class="stat-value">{{ petCount }}</strong>
     <span class="stat-note">De todos os tamanhos e jeitos</span>
   </article>
   <article class="stat-card">
     <div class="stat-icon lavender"><i class="bi bi-calendar-check"></i></div>
     <span class="stat-label">Atendimentos hoje</span>
-    <strong class="stat-value">5</strong>
-    <span class="stat-note">3 visitas · 2 hospedagens</span>
+    <strong class="stat-value">{{ todayAttendanceCount }}</strong>
+    <span class="stat-note">{{ todayVisitCount }} visitas · {{ todayBoardingCount }} hospedagens</span>
   </article>
   <article class="stat-card">
     <div class="stat-icon butter"><i class="bi bi-calendar2-week"></i></div>
     <span class="stat-label">Próximos atendimentos</span>
     <strong class="stat-value">{{ upcomingBookingCount }}</strong>
     <span class="stat-note">Na sua agenda</span>
+  </article>
+  <article class="stat-card">
+    <div class="stat-icon mint"><i class="bi bi-cash-stack"></i></div>
+    <span class="stat-label">Faturamento do mês</span>
+    <strong class="stat-value currency-value">{{ formatCurrency(monthlyRevenue) }}</strong>
+    <span class="stat-note">{{ monthlyAttendanceCount }} atendimentos criados no mês</span>
+  </article>
+  <article class="stat-card">
+    <div class="stat-icon lavender"><i class="bi bi-ticket-perforated"></i></div>
+    <span class="stat-label">Ticket médio</span>
+    <strong class="stat-value currency-value">{{ formatCurrency(averageTicket) }}</strong>
+    <span class="stat-note">Média por atendimento criado no mês</span>
+  </article>
+  <article class="stat-card">
+    <div class="stat-icon peach"><i class="bi bi-wallet2"></i></div>
+    <span class="stat-label">A receber</span>
+    <strong class="stat-value currency-value">{{ formatCurrency(receivableAmount) }}</strong>
+    <span class="stat-note">Saldo dos atendimentos não cancelados</span>
   </article>
 </section>
 

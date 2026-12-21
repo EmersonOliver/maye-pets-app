@@ -79,6 +79,7 @@ button { cursor: pointer; }
 .butter { color: #a28a4d; background: #f7f2df; }
 .stat-label { color: #859289; font-size: 10px; }
 .stat-value { margin: 4px 0 3px; color: #2d4035; font-size: 24px; font-weight: 650; letter-spacing: -.6px; }
+.stat-value.currency-value { max-width: 100%; font-size: clamp(14px, 1.65vw, 18px); letter-spacing: -.4px; white-space: nowrap; }
 .stat-value small { color: #a4afa8; font-size: 13px; font-weight: 500; }
 .stat-note { color: #98a39b; font-size: 9px; }
 .stat-note i { margin-right: 3px; color: #63a27e; }

@@ -3,6 +3,8 @@
   <a class="button button-primary" routerLink="/atendimentos/criar"><i class="bi bi-plus-lg"></i> Novo atendimento</a>
 </div>
 @if (statusMessage) { <p class="client-feedback" role="status">{{ statusMessage }}</p> }
+@if (attendanceLoading) { <p class="quote-loading-note">Carregando atendimentos...</p> }
+@if (attendanceErrorMessage) { <p class="payment-edit-error" role="alert">{{ attendanceErrorMessage }}</p> }
 
 <section class="panel attendance-table-panel">
   <div class="attendance-table-toolbar">
@@ -49,13 +51,13 @@
                     <div><span>Total</span><strong>{{ formatCurrency(attendance.total) }}</strong></div>
                   </div>
                   @if (editErrorMessage) { <p class="payment-edit-error" role="alert">{{ editErrorMessage }}</p> }
-                  <div class="attendance-editor-actions"><button type="button" class="button button-quiet" (click)="cancelEdit()">Cancelar</button><button type="button" class="button button-primary" (click)="saveEdit(attendance)"><i class="bi bi-check-lg"></i> Salvar alterações</button></div>
+                  <div class="attendance-editor-actions"><button type="button" class="button button-quiet" [disabled]="isSavingEdit" (click)="cancelEdit()">Cancelar</button><button type="button" class="button button-primary" [disabled]="isSavingEdit" (click)="saveEdit(attendance)"><i class="bi bi-check-lg"></i> {{ isSavingEdit ? 'Salvando...' : 'Salvar alterações' }}</button></div>
                 </div>
               </td>
             </tr>
           }
         } @empty {
-          <tr><td colspan="11" class="attendance-empty-row"><i class="bi bi-clipboard2"></i><strong>Nenhum atendimento iniciado</strong><span>Os atendimentos criados a partir de orçamentos aparecerão aqui.</span></td></tr>
+          <tr><td colspan="11" class="attendance-empty-row"><i class="bi bi-clipboard2"></i><strong>{{ attendanceLoading ? 'Carregando atendimentos...' : attendanceErrorMessage ? 'Não foi possível carregar os atendimentos' : 'Nenhum atendimento iniciado' }}</strong><span>{{ attendanceLoading ? 'Aguarde enquanto buscamos os dados.' : attendanceErrorMessage ? 'Confira a conexão e tente novamente.' : 'Os atendimentos criados a partir de orçamentos aparecerão aqui.' }}</span></td></tr>
         }
       </tbody>
     </table>
@@ -76,6 +78,6 @@
     <div class="print-reference"><div><span>Atendimento</span><strong>{{ formatAttendanceId(attendance.id) }}</strong></div><div><span>Gerado em</span><strong>{{ formatCreatedAt(attendance.createdAt) }}</strong></div></div>
     <section class="print-customer"><span>CLIENTE</span><strong>{{ attendance.clientName }}</strong></section>
     <section class="print-details"><div><span>Serviço</span><strong>{{ attendance.serviceName }}</strong></div><div><span>Período</span><strong>{{ attendance.periodDescription }}</strong></div><div><span>Status</span><strong>{{ requestStatusLabel(attendance.requestStatus) }}</strong></div><div><span>Pagamento</span><strong>{{ paymentStatusLabel(attendance.paymentStatus) }}</strong></div></section>
-    <table class="print-table"><thead><tr><th>Descrição</th><th>Quantidade</th><th>Valor</th></tr></thead><tbody><tr><td>Orçamento aprovado</td><td>1 atendimento contratado</td><td>{{ formatCurrency(attendance.originalTotal) }}</td></tr>@for (addition of attendance.additionalServices; track addition.id) { <tr><td>Adicional · {{ addition.ranges[0].startDate }} a {{ addition.ranges[0].endDate }}</td><td>{{ addition.occurrenceCount }} dias</td><td>{{ formatCurrency(addition.totalAmount) }}</td></tr> }<tr><td>Sinal recebido</td><td>—</td><td>{{ formatCurrency(attendance.depositAmount ?? 0) }}</td></tr><tr><td>Valor pago</td><td>—</td><td>{{ formatCurrency(paidAmount(attendance)) }}</td></tr><tr><td>Restante</td><td>—</td><td>{{ formatCurrency(remainingAmount(attendance)) }}</td></tr></tbody><tfoot><tr><th colspan="2">Total</th><th>{{ formatCurrency(attendance.total) }}</th></tr></tfoot></table>
+    <table class="print-table"><thead><tr><th>Descrição</th><th>Quantidade</th><th>Valor</th></tr></thead><tbody><tr><td>Orçamento aprovado</td><td>1 atendimento contratado</td><td>{{ formatCurrency(attendance.originalTotal) }}</td></tr>@for (addition of attendance.additionalServices; track addition.id) { <tr><td>Adicional · {{ addition.ranges[0].startDate }} a {{ addition.ranges[0].endDate }}</td><td>{{ addition.occurrenceCount ?? 0 }} dias</td><td>{{ formatCurrency(addition.totalAmount ?? 0) }}</td></tr> }<tr><td>Sinal recebido</td><td>—</td><td>{{ formatCurrency(attendance.depositAmount ?? 0) }}</td></tr><tr><td>Valor pago</td><td>—</td><td>{{ formatCurrency(paidAmount(attendance)) }}</td></tr><tr><td>Restante</td><td>—</td><td>{{ formatCurrency(remainingAmount(attendance)) }}</td></tr></tbody><tfoot><tr><th colspan="2">Total</th><th>{{ formatCurrency(attendance.total) }}</th></tr></tfoot></table>
   </article>
 }

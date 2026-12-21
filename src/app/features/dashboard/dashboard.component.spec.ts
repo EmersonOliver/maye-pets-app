@@ -1,67 +1,89 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { AttendanceDataService } from '../attendance/attendance-data.service';
-import { SavedAttendance } from '../attendance/model/attendance.model';
-import { SavedQuote } from '../quotes/quote-data.service';
+import { DashboardData } from './dashboard-data.service';
 import { DashboardComponent } from './dashboard.component';
 
-function attendance(
-  id: string,
-  serviceName: string,
-  requestStatus: SavedAttendance['requestStatus'],
-  serviceId?: string
-): SavedAttendance {
-  const quote: SavedQuote = {
-    id: `quote-${id}`,
-    clientName: `Cliente ${id}`,
-    serviceName,
-    frequencyDescription: 'Todos os dias',
-    periodDescription: '01/01/2099 a 02/01/2099',
-    petCount: 1,
-    occurrenceCount: 2,
-    total: 220,
-    createdOn: '2099-01-01',
-    requestStatus,
-    paymentStatus: 'pending'
-  };
-  return {
-    id,
-    quoteId: quote.id,
-    clientName: quote.clientName,
-    serviceId,
-    serviceName,
-    periodDescription: quote.periodDescription,
-    petCount: quote.petCount,
-    originalTotal: quote.total,
-    total: quote.total,
-    requestStatus,
-    paymentStatus: 'pending',
-    additionalServices: [],
-    createdAt: new Date().toISOString(),
-    quoteSnapshot: quote
-  };
-}
-
 describe('DashboardComponent', () => {
+  let http: HttpTestingController;
+
   beforeEach(() => {
-    localStorage.removeItem('maye-pets.attendances');
     TestBed.configureTestingModule({
       imports: [DashboardComponent],
-      providers: [provideRouter([])]
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
     });
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('counts only in-progress Hotelzinho attendances and lists upcoming bookings', () => {
-    const attendanceData = TestBed.inject(AttendanceDataService);
-    attendanceData.add(attendance('hotel-current', 'Hotelzinho', 'in-progress', 'backend-id'));
-    attendanceData.add(attendance('hotel-confirmed', 'Hotelzinho', 'confirmed', 'backend-id'));
-    attendanceData.add(attendance('walk-current', 'Passeios', 'in-progress', 'walk-id'));
+  afterEach(() => http.verify());
 
+  it('loads dashboard metrics and lists from the dashboard REST endpoint', () => {
     const component = TestBed.createComponent(DashboardComponent).componentInstance;
+    http.expectOne('/api/mayepets/dashboard').flush(dashboardResponse());
 
-    expect(component.hotelInProgressCount).toBe(1);
-    expect(component.upcomingBookingCount).toBe(3);
-    expect(component.nextBookings.length).toBe(3);
-    expect(component.nextBookings[0].serviceName).toBe('Hotelzinho');
+    expect(component.dashboardLoading).toBeFalse();
+    expect(component.activeClientCount).toBe(48);
+    expect(component.newClientsThisMonth).toBe(6);
+    expect(component.petCount).toBe(67);
+    expect(component.todayAttendanceCount).toBe(5);
+    expect(component.todayVisitCount).toBe(3);
+    expect(component.todayBoardingCount).toBe(2);
+    expect(component.upcomingBookingCount).toBe(8);
+    expect(component.monthlyRevenue).toBe(2750);
+    expect(component.monthlyAttendanceCount).toBe(10);
+    expect(component.averageTicket).toBe(275);
+    expect(component.receivableAmount).toBe(900);
+    expect(component.hotelInProgressCount).toBe(2);
+    expect(component.nextBookings[0].dateLabel).toBe('Amanhã');
+    expect(component.additionalUpcomingCount).toBe(5);
+    expect(component.recentClients[0].name).toBe('Camila Rodrigues');
+  });
+
+  it('displays an explicit error when the dashboard request fails', () => {
+    const component = TestBed.createComponent(DashboardComponent).componentInstance;
+    http.expectOne('/api/mayepets/dashboard').flush(
+      { detail: 'Serviço indisponível' },
+      { status: 503, statusText: 'Service Unavailable' }
+    );
+
+    expect(component.dashboardLoading).toBeFalse();
+    expect(component.dashboardErrorMessage).toContain('Serviço indisponível');
   });
 });
+
+function dashboardResponse(): DashboardData {
+  return {
+    activeClientCount: 48,
+    newClientsThisMonth: 6,
+    petCount: 67,
+    todayAttendanceCount: 5,
+    todayVisitCount: 3,
+    todayBoardingCount: 2,
+    upcomingBookingCount: 8,
+    monthlyRevenue: 2750,
+    monthlyAttendanceCount: 10,
+    averageTicket: 275,
+    receivableAmount: 900,
+    hotelInProgressCount: 2,
+    nextBookings: [{
+      id: 'booking-1',
+      attendanceId: 'attendance-1',
+      dateKey: '2026-12-19',
+      dateLabel: 'Amanhã',
+      petNames: 'Luna',
+      clientName: 'Camila Rodrigues',
+      serviceName: 'Hotelzinho',
+      requestStatus: 'CONFIRMED',
+      icon: 'bi-house-heart',
+      color: 'lavender'
+    }],
+    additionalUpcomingCount: 5,
+    recentClients: [{
+      initials: 'CR',
+      name: 'Camila Rodrigues',
+      pets: 'Luna · Gata',
+      color: 'peach'
+    }]
+  };
+}

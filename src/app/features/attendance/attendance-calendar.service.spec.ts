@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AttendanceCalendarService } from './attendance-calendar.service';
 import { AttendanceDataService } from './attendance-data.service';
@@ -59,14 +61,24 @@ function attendance(
 }
 
 describe('AttendanceCalendarService', () => {
+  let http: HttpTestingController;
+
   beforeEach(() => {
-    localStorage.removeItem('maye-pets.attendances');
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()]
+    });
+    http = TestBed.inject(HttpTestingController);
   });
+
+  afterEach(() => http.verify());
 
   it('creates upcoming all-day entries from daily booking periods', () => {
     const data = TestBed.inject(AttendanceDataService);
-    data.add(attendance('stay-1', 'confirmed', '01/01/2099 a 03/01/2099'));
+    data.loadAttendances().subscribe();
+    http.expectOne((request) => request.url === '/api/mayepets/attendances').flush({
+      content: [attendanceResponse(attendance('stay-1', 'confirmed', '01/01/2099 a 03/01/2099'))],
+      totalPages: 1
+    });
 
     const appointments = TestBed.inject(AttendanceCalendarService).appointments;
 
@@ -87,11 +99,17 @@ describe('AttendanceCalendarService', () => {
     const endKey = end.toISOString().slice(0, 10);
     const startLabel = `${start.getUTCDate()}/${start.getUTCMonth() + 1}/${start.getUTCFullYear()}`;
     const endLabel = `${end.getUTCDate()}/${end.getUTCMonth() + 1}/${end.getUTCFullYear()}`;
-    const selectedWeekdays = new Set([start.getUTCDay(), (start.getUTCDay() + 3) % 7]);
+    const selectedWeekdays = new Set([2, 4]);
     const frequency = `Semanalmente · ${Array.from(selectedWeekdays, (day) => WEEKDAYS[day]).join(' e ')}`;
-    data.add(attendance('weekly-1', 'in-progress', `${startLabel} a ${endLabel}`, frequency));
-    data.add(attendance('completed-1', 'completed', `${startLabel} a ${endLabel}`));
-    data.add(attendance('cancelled-1', 'cancelled', `${startLabel} a ${endLabel}`));
+    data.loadAttendances().subscribe();
+    http.expectOne((request) => request.url === '/api/mayepets/attendances').flush({
+      content: [
+        attendanceResponse(attendance('weekly-1', 'in-progress', `${startLabel} a ${endLabel}`, frequency)),
+        attendanceResponse(attendance('completed-1', 'completed', `${startLabel} a ${endLabel}`)),
+        attendanceResponse(attendance('cancelled-1', 'cancelled', `${startLabel} a ${endLabel}`))
+      ],
+      totalPages: 1
+    });
 
     const appointments = TestBed.inject(AttendanceCalendarService).appointments;
 
@@ -105,3 +123,10 @@ describe('AttendanceCalendarService', () => {
     expect(appointments.every((appointment) => appointment.requestStatus === 'in-progress')).toBeTrue();
   });
 });
+
+function attendanceResponse(value: SavedAttendance): Record<string, unknown> {
+  return {
+    ...value,
+    quoteSnapshot: value.quoteSnapshot
+  };
+}

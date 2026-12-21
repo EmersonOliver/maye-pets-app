@@ -1,7 +1,7 @@
 import { PaymentStatus, RequestStatus, SavedQuote } from '../../quotes/quote-data.service';
 
 export interface AttendanceDateRange {
-  id: number;
+  id?: number;
   startDate: string;
   endDate: string;
 }
@@ -9,11 +9,11 @@ export interface AttendanceDateRange {
 export interface AttendanceAdditional {
   id: string;
   ranges: AttendanceDateRange[];
-  occurrenceCount: number;
-  careAmount: number;
-  travelAmount: number;
-  totalAmount: number;
-  createdAt: string;
+  occurrenceCount?: number;
+  careAmount?: number;
+  travelAmount?: number;
+  totalAmount?: number;
+  createdAt?: string;
 }
 
 export type DepositType = 'percentage' | 'fixed';
@@ -38,5 +38,7 @@ export interface SavedAttendance {
   amountPaid?: number;
   additionalServices: AttendanceAdditional[];
   createdAt: string;
-  quoteSnapshot: SavedQuote;
+  frequencyDescription?: string;
+  petDetails?: SavedQuote['petDetails'];
+  quoteSnapshot?: SavedQuote;
 }

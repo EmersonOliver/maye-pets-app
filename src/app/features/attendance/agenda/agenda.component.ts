@@ -1,6 +1,8 @@
 import { Component } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { AttendanceCalendarService, CalendarAppointment } from '../attendance-calendar.service';
+import { AttendanceDataService } from '../attendance-data.service';
 
 interface CalendarDay {
   dateKey: string;
@@ -22,12 +24,36 @@ export class AgendaComponent {
   readonly weekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   currentMonth: Date;
   selectedDateKey: string;
+  attendanceLoading = true;
+  errorMessage = '';
 
-  constructor(private readonly calendar: AttendanceCalendarService) {
+  constructor(
+    private readonly calendar: AttendanceCalendarService,
+    private readonly attendanceData: AttendanceDataService
+  ) {
     const today = this.toLocalDateKey(new Date());
-    const firstUpcoming = this.appointments[0];
-    this.selectedDateKey = firstUpcoming?.dateKey ?? today;
+    this.selectedDateKey = today;
     this.currentMonth = this.dateFromKey(this.selectedDateKey);
+    this.loadAttendances();
+  }
+
+  loadAttendances(): void {
+    this.attendanceLoading = true;
+    this.errorMessage = '';
+    this.attendanceData.loadAttendances().subscribe({
+      error: (error: unknown) => {
+        this.errorMessage = this.describeError(error);
+        this.attendanceLoading = false;
+      },
+      complete: () => {
+        const firstUpcoming = this.appointments[0];
+        if (firstUpcoming) {
+          this.selectedDateKey = firstUpcoming.dateKey;
+          this.currentMonth = this.dateFromKey(this.selectedDateKey);
+        }
+        this.attendanceLoading = false;
+      }
+    });
   }
 
   get monthLabel(): string {
@@ -125,5 +151,19 @@ export class AgendaComponent {
 
   private toUtcDateKey(date: Date): string {
     return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  private describeError(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const detail = typeof error.error === 'string'
+        ? error.error
+        : error.error?.detail ?? error.error?.message;
+      return detail
+        ? `Não foi possível carregar os atendimentos. ${detail}`
+        : `Não foi possível carregar os atendimentos (HTTP ${error.status}).`;
+    }
+    return error instanceof Error
+      ? `Não foi possível carregar os atendimentos. ${error.message}`
+      : 'Não foi possível carregar os atendimentos.';
   }
 }

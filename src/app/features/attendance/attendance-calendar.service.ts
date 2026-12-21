@@ -42,7 +42,10 @@ export class AttendanceCalendarService {
 
   private appointmentsFor(attendance: SavedAttendance, today: string): CalendarAppointment[] {
     const dates = new Set<string>();
-    const scheduledWeekdays = this.weekdaysFor(attendance.quoteSnapshot.frequencyDescription);
+    const frequencyDescription = attendance.frequencyDescription
+      ?? attendance.quoteSnapshot?.frequencyDescription
+      ?? 'Todos os dias';
+    const scheduledWeekdays = this.weekdaysFor(frequencyDescription);
 
     for (const [start, end] of this.parsePeriods(attendance.periodDescription)) {
       for (const dateKey of this.expandRange(start, end, today, scheduledWeekdays)) dates.add(dateKey);
@@ -59,7 +62,7 @@ export class AttendanceCalendarService {
     }
 
     const visual = this.serviceVisual(attendance.serviceName, attendance.serviceId);
-    const petNames = attendance.quoteSnapshot.petDetails
+    const petNames = (attendance.petDetails ?? attendance.quoteSnapshot?.petDetails)
       ?.map((pet) => pet.name?.trim())
       .filter((name): name is string => Boolean(name))
       .join(' e ')

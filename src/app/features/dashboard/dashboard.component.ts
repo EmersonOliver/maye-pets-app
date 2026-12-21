@@ -1,11 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AttendanceCalendarService, CalendarAppointment } from '../attendance/attendance-calendar.service';
-import { AttendanceDataService } from '../attendance/attendance-data.service';
-
-interface DashboardBooking extends CalendarAppointment {
-  dateLabel: string;
-}
+import { DashboardData, DashboardDataService } from './dashboard-data.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -20,62 +16,102 @@ export class DashboardComponent {
     month: 'long'
   }).toLocaleUpperCase('pt-BR');
 
-  readonly recentClients = [
-    { initials: 'CR', name: 'Camila Rodrigues', pets: 'Luna · Gata', color: 'peach' },
-    { initials: 'RC', name: 'Rafael Costa', pets: 'Thor · Cachorro', color: 'mint' },
-    { initials: 'JA', name: 'Juliana Alves', pets: 'Nina e Mel · Coelhas', color: 'lavender' }
-  ];
+  dashboardData: DashboardData | null = null;
+  dashboardLoading = true;
+  dashboardErrorMessage = '';
 
-  constructor(
-    private readonly attendanceData: AttendanceDataService,
-    private readonly calendar: AttendanceCalendarService
-  ) {}
-
-  get hotelInProgressCount(): number {
-    return this.attendanceData.attendances.filter((attendance) =>
-      attendance.requestStatus === 'in-progress' && this.isHotelService(attendance.serviceId, attendance.serviceName)
-    ).length;
+  constructor(private readonly dashboardService: DashboardDataService) {
+    this.loadDashboard();
   }
 
-  get nextBookings(): DashboardBooking[] {
-    return this.uniqueUpcomingBookings().slice(0, 3).map((booking) => ({
-      ...booking,
-      dateLabel: this.formatDateLabel(booking.dateKey)
-    }));
+  get activeClientCount(): number {
+    return this.dashboardData?.activeClientCount ?? 0;
   }
 
-  get additionalUpcomingCount(): number {
-    return Math.max(0, this.uniqueUpcomingBookings().length - this.nextBookings.length);
+  get newClientsThisMonth(): number {
+    return this.dashboardData?.newClientsThisMonth ?? 0;
+  }
+
+  get petCount(): number {
+    return this.dashboardData?.petCount ?? 0;
+  }
+
+  get todayAttendanceCount(): number {
+    return this.dashboardData?.todayAttendanceCount ?? 0;
+  }
+
+  get todayVisitCount(): number {
+    return this.dashboardData?.todayVisitCount ?? 0;
+  }
+
+  get todayBoardingCount(): number {
+    return this.dashboardData?.todayBoardingCount ?? 0;
   }
 
   get upcomingBookingCount(): number {
-    return this.uniqueUpcomingBookings().length;
+    return this.dashboardData?.upcomingBookingCount ?? 0;
   }
 
-  private uniqueUpcomingBookings(): CalendarAppointment[] {
-    const unique = new Map<string, CalendarAppointment>();
-    for (const appointment of this.calendar.appointments) {
-      if (!unique.has(appointment.attendanceId)) unique.set(appointment.attendanceId, appointment);
+  get monthlyRevenue(): number {
+    return this.dashboardData?.monthlyRevenue ?? 0;
+  }
+
+  get monthlyAttendanceCount(): number {
+    return this.dashboardData?.monthlyAttendanceCount ?? 0;
+  }
+
+  get averageTicket(): number {
+    return this.dashboardData?.averageTicket ?? 0;
+  }
+
+  get receivableAmount(): number {
+    return this.dashboardData?.receivableAmount ?? 0;
+  }
+
+  get hotelInProgressCount(): number {
+    return this.dashboardData?.hotelInProgressCount ?? 0;
+  }
+
+  get nextBookings(): DashboardData['nextBookings'] {
+    return this.dashboardData?.nextBookings ?? [];
+  }
+
+  get additionalUpcomingCount(): number {
+    return this.dashboardData?.additionalUpcomingCount ?? 0;
+  }
+
+  get recentClients(): DashboardData['recentClients'] {
+    return this.dashboardData?.recentClients ?? [];
+  }
+
+  loadDashboard(): void {
+    this.dashboardLoading = true;
+    this.dashboardErrorMessage = '';
+    this.dashboardService.getDashboard().subscribe({
+      next: (data) => this.dashboardData = data,
+      error: (error: unknown) => {
+        this.dashboardErrorMessage = this.describeError(error);
+        this.dashboardLoading = false;
+      },
+      complete: () => this.dashboardLoading = false
+    });
+  }
+
+  formatCurrency(value: number): string {
+    return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  private describeError(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const detail = typeof error.error === 'string'
+        ? error.error
+        : error.error?.detail ?? error.error?.message;
+      return detail
+        ? `Não foi possível carregar o dashboard. ${detail}`
+        : `Não foi possível carregar o dashboard (HTTP ${error.status}).`;
     }
-    return Array.from(unique.values());
-  }
-
-  private isHotelService(serviceId: string | undefined, serviceName: string): boolean {
-    const normalizedName = serviceName.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    return serviceId === 'boarding' || normalizedName.includes('hotelzinho') || normalizedName.includes('hosped');
-  }
-
-  private formatDateLabel(dateKey: string): string {
-    const today = new Date();
-    const date = new Date(`${dateKey}T00:00:00`);
-    const todayKey = this.toLocalDateKey(today);
-    if (dateKey === todayKey) return 'Hoje';
-    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-    if (dateKey === this.toLocalDateKey(tomorrow)) return 'Amanhã';
-    return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
-  }
-
-  private toLocalDateKey(date: Date): string {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    return error instanceof Error
+      ? `Não foi possível carregar o dashboard. ${error.message}`
+      : 'Não foi possível carregar o dashboard.';
   }
 }

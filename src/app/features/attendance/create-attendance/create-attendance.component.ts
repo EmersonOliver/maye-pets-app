@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AttendanceDataService } from '../attendance-data.service';
@@ -15,10 +16,14 @@ const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 })
 export class CreateAttendanceComponent {
   selectedQuoteId = '';
-  additionalRange: AttendanceDateRange = { id: 1, startDate: '', endDate: '' };
+  additionalRange: AttendanceDateRange = { startDate: '', endDate: '' };
   feedbackMessage = '';
   isSavingQuoteStatus = false;
+  isCreatingAttendance = false;
+  isSavingAdditional = false;
   quotesLoading = true;
+  attendancesLoading = true;
+  attendanceLoadFailed = false;
 
   constructor(
     private readonly quoteData: QuoteDataService,
@@ -32,6 +37,14 @@ export class CreateAttendanceComponent {
         this.quotesLoading = false;
       },
       complete: () => this.quotesLoading = false
+    });
+    this.attendanceData.loadAttendances().subscribe({
+      error: (error: unknown) => {
+        this.feedbackMessage = this.describeError(error, 'Não foi possível carregar os atendimentos.');
+        this.attendancesLoading = false;
+        this.attendanceLoadFailed = true;
+      },
+      complete: () => this.attendancesLoading = false
     });
   }
 
@@ -66,7 +79,7 @@ export class CreateAttendanceComponent {
   }
 
   get selectedQuote(): SavedQuote | undefined {
-    return this.approvedQuotes.find((quote) => quote.id === this.selectedQuoteId);
+    return this.quoteData.quotes.find((quote) => quote.id === this.selectedQuoteId);
   }
 
   get additionalOccurrenceCount(): number {
@@ -113,6 +126,11 @@ export class CreateAttendanceComponent {
   }
 
   startAttendance(): void {
+    if (this.isCreatingAttendance || this.attendancesLoading) return;
+    if (this.attendanceLoadFailed) {
+      this.feedbackMessage = 'Carregue os atendimentos antes de iniciar um novo.';
+      return;
+    }
     const quote = this.selectedQuote;
     if (!quote) {
       this.feedbackMessage = 'Selecione um orçamento confirmado para iniciar o atendimento.';
@@ -123,29 +141,22 @@ export class CreateAttendanceComponent {
       return;
     }
 
-    const attendance: SavedAttendance = {
-      id: crypto.randomUUID(),
-      quoteId: quote.id,
-      quoteNumber: quote.quoteNumber,
-      clientName: quote.clientName,
-      clientId: quote.clientId,
-      serviceId: quote.serviceId,
-      serviceName: quote.serviceName,
-      periodDescription: quote.periodDescription,
-      petCount: quote.petCount,
-      originalTotal: quote.total,
-      total: quote.total,
-      requestStatus: 'confirmed',
-      paymentStatus: 'pending',
-      additionalServices: [],
-      createdAt: new Date().toISOString(),
-      quoteSnapshot: quote
-    };
-    this.attendanceData.add(attendance);
-    this.feedbackMessage = `Atendimento criado para ${quote.clientName}.`;
+    this.isCreatingAttendance = true;
+    this.attendanceData.createFromQuote(quote).subscribe({
+      next: (attendance) => {
+        this.selectedQuoteId = quote.id;
+        this.feedbackMessage = `Atendimento criado para ${attendance.clientName}.`;
+      },
+      error: (error: unknown) => {
+        this.feedbackMessage = this.describeError(error, 'Não foi possível iniciar o atendimento.');
+        this.isCreatingAttendance = false;
+      },
+      complete: () => this.isCreatingAttendance = false
+    });
   }
 
   addAdditional(): void {
+    if (this.isSavingAdditional) return;
     const attendance = this.attendances.find((item) => item.quoteId === this.selectedQuoteId);
     if (!attendance) {
       this.feedbackMessage = 'Inicie o atendimento antes de adicionar diárias ou datas extras.';
@@ -155,21 +166,40 @@ export class CreateAttendanceComponent {
       this.feedbackMessage = 'Informe um período adicional válido.';
       return;
     }
+    const quote = this.selectedQuote;
+    if (!quote?.serviceId) {
+      this.feedbackMessage = 'O orçamento não possui um identificador de serviço válido para incluir períodos adicionais.';
+      return;
+    }
+
+    const existing = attendance.additionalServices.find((addition) => addition.id === quote.serviceId);
     const addition: AttendanceAdditional = {
-      id: crypto.randomUUID(),
-      ranges: [{ ...this.additionalRange }],
-      occurrenceCount: this.additionalOccurrenceCount,
-      careAmount: this.additionalCareAmount,
-      travelAmount: this.additionalTravelAmount,
-      totalAmount: this.additionalTotal,
-      createdAt: new Date().toISOString()
+      ...existing,
+      id: quote.serviceId,
+      ranges: [...(existing?.ranges ?? []), { ...this.additionalRange }],
+      occurrenceCount: (existing?.occurrenceCount ?? 0) + this.additionalOccurrenceCount,
+      careAmount: (existing?.careAmount ?? 0) + this.additionalCareAmount,
+      travelAmount: (existing?.travelAmount ?? 0) + this.additionalTravelAmount,
+      totalAmount: (existing?.totalAmount ?? 0) + this.additionalTotal,
+      createdAt: existing?.createdAt ?? new Date().toISOString()
     };
-    this.attendanceData.updateAdditionalServices(attendance.id, [
-      ...attendance.additionalServices,
+    const updatedAdditions = [
+      ...attendance.additionalServices.filter((current) => current.id !== quote.serviceId),
       addition
-    ]);
-    this.additionalRange = { id: 1, startDate: '', endDate: '' };
-    this.feedbackMessage = `Adicional de ${this.formatCurrency(addition.totalAmount)} incluído no atendimento.`;
+    ];
+
+    this.isSavingAdditional = true;
+    this.attendanceData.updateAdditionalServices(attendance.id, updatedAdditions).subscribe({
+      next: (updatedAttendance) => {
+        this.additionalRange = { startDate: '', endDate: '' };
+        this.feedbackMessage = `Adicional incluído no atendimento. Novo total: ${this.formatCurrency(updatedAttendance.total)}.`;
+      },
+      error: (error: unknown) => {
+        this.feedbackMessage = this.describeError(error, 'Não foi possível incluir o adicional.');
+        this.isSavingAdditional = false;
+      },
+      complete: () => this.isSavingAdditional = false
+    });
   }
 
   formatCurrency(value: number): string {
@@ -200,5 +230,15 @@ export class CreateAttendanceComponent {
     if (!value) return 0;
     const timestamp = new Date(value).getTime();
     return Number.isFinite(timestamp) ? timestamp : 0;
+  }
+
+  private describeError(error: unknown, fallback: string): string {
+    if (error instanceof HttpErrorResponse) {
+      const detail = typeof error.error === 'string'
+        ? error.error
+        : error.error?.detail ?? error.error?.message;
+      return detail ? `${fallback} ${detail}` : `${fallback} (HTTP ${error.status}).`;
+    }
+    return error instanceof Error ? `${fallback} ${error.message}` : fallback;
   }
 }

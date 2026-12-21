@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PaymentStatus, RequestStatus } from '../quote-data.service';
@@ -25,6 +26,9 @@ export class QuoteTrackingComponent {
     { value: 'paid', label: 'Integral recebido' }
   ];
   statusMessage = '';
+  attendanceLoading = true;
+  attendanceErrorMessage = '';
+  isSavingEdit = false;
   pageSize = 10;
   currentPage = 0;
   editingAttendanceId = '';
@@ -37,7 +41,15 @@ export class QuoteTrackingComponent {
   requestStatusFilter: 'all' | RequestStatus = 'all';
   paymentStatusFilter: 'all' | PaymentStatus = 'all';
 
-  constructor(private readonly attendanceData: AttendanceDataService) {}
+  constructor(private readonly attendanceData: AttendanceDataService) {
+    this.attendanceData.loadAttendances().subscribe({
+      error: (error: unknown) => {
+        this.attendanceErrorMessage = this.describeError(error);
+        this.attendanceLoading = false;
+      },
+      complete: () => this.attendanceLoading = false
+    });
+  }
 
   get attendances(): readonly SavedAttendance[] {
     return this.attendanceData.attendances
@@ -70,6 +82,7 @@ export class QuoteTrackingComponent {
   }
 
   saveEdit(attendance: SavedAttendance): void {
+    if (this.isSavingEdit) return;
     if (this.draftPaymentStatus === 'deposit-received') {
       const maxValue = this.draftDepositType === 'percentage' ? 100 : attendance.total;
       if (!Number.isFinite(this.draftDepositValue)
@@ -82,16 +95,25 @@ export class QuoteTrackingComponent {
       }
     }
 
+    this.isSavingEdit = true;
     this.attendanceData.updatePaymentDetails(
       attendance.id,
       this.draftRequestStatus,
       this.draftPaymentStatus,
       this.draftDepositType,
       this.draftDepositValue
-    );
-    this.editingAttendanceId = '';
-    this.editErrorMessage = '';
-    this.statusMessage = `Status do atendimento ${this.formatAttendanceId(attendance.id)} atualizado.`;
+    ).subscribe({
+      next: (updatedAttendance) => {
+        this.editingAttendanceId = '';
+        this.editErrorMessage = '';
+        this.statusMessage = `Status do atendimento ${this.formatAttendanceId(updatedAttendance.id)} atualizado.`;
+      },
+      error: (error: unknown) => {
+        this.editErrorMessage = this.describeError(error, 'Não foi possível atualizar o atendimento.');
+        this.isSavingEdit = false;
+      },
+      complete: () => this.isSavingEdit = false
+    });
   }
 
   previewDepositAmount(attendance: SavedAttendance): number {
@@ -164,5 +186,15 @@ export class QuoteTrackingComponent {
     if (!value) return 0;
     const timestamp = new Date(value).getTime();
     return Number.isFinite(timestamp) ? timestamp : 0;
+  }
+
+  private describeError(error: unknown, fallback = 'Não foi possível carregar os atendimentos.'): string {
+    if (error instanceof HttpErrorResponse) {
+      const detail = typeof error.error === 'string'
+        ? error.error
+        : error.error?.detail ?? error.error?.message;
+      return detail ? `${fallback} ${detail}` : `${fallback} (HTTP ${error.status}).`;
+    }
+    return error instanceof Error ? `${fallback} ${error.message}` : fallback;
   }
 }
